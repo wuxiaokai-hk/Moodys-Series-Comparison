@@ -190,7 +190,9 @@ def explain(M, driver_tokens, result_tokens, hold=True, say=lambda m: None):
     nodes = [n for n in U if _ev(M, n)]
     say('Solving %d equations (of %d upstream of the results) for %d result(s) and %d driver(s) ...'
         % (len(nodes), sum(1 for n in ANC if _ev(M, n)), len(R), len(D)))
-    base = M.simulate(nodes)
+    # The reference is scenario A itself: with everything at A the equations give back the A data exactly
+    # (their add-factors are worked out from it), so there is no need to solve for it.
+    base = {}
 
     def path(sim, y):
         s = sim.get(y)
@@ -214,7 +216,7 @@ def explain(M, driver_tokens, result_tokens, hold=True, say=lambda m: None):
             return M.simulate([n for n in sub if _ev(M, n) and n not in ov], override=ov)
         return M.simulate([n for n in sub if _ev(M, n) and n not in ov], override=ov, resid_b={b})
 
-    say('  base run: %.1fs' % (time.time() - t0))
+    say('  setup: %.1fs' % (time.time() - t0))
     for i, d in enumerate(D):
         b = d['base']
         t1 = time.time()
