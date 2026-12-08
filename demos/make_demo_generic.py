@@ -2,9 +2,9 @@
 """A small demo without geographies: a bank stress model with NO geographies, where scenario B
 also uses DIFFERENT equations from scenario A.
 
-  python make_demo_generic.py demo_generic
-  python scenario_compare.py report --a demo_generic/base.csv --b demo_generic/stress.csv \
-         --eq-a demo_generic/equations_base.txt --eq-b demo_generic/equations_stress.txt -o generic_report.html
+  python demos/make_demo_generic.py demos/bank
+  python scenario_compare.py report --a demos/bank/base.csv --b demos/bank/stress.csv \
+         --eq-a demos/bank/equations_base.txt --eq-b demos/bank/equations_stress.txt -o demos/pages/bank_report.html
 
 Exogenous variables (no equation in either file): UNEMP, HPI, RATE, GDPG.
 Differences between the equation files:
@@ -20,7 +20,7 @@ import os
 import random
 import sys
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else 'demo_generic'
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bank')
 os.makedirs(OUT, exist_ok=True)
 random.seed(5)
 per = ['%dQ%d' % (y, q) for y in range(2019, 2031) for q in range(1, 5)]

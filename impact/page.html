@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{--bg:#fff;--fg:#1d2433;--mut:#667085;--line:#e4e7ec;--card:#f7f8fa;--a:#2563eb;--hl:#fff5d6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--fg:#e6e9ef;--mut:#98a2b3;--line:#2a2f3a;--card:#171b23;--a:#6c9cff;--hl:#3a3216}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:16px 22px 0;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0 0 2px}
+.mut{color:var(--mut)}.small{font-size:12px}
+nav{display:flex;gap:4px;margin-top:12px}
+nav button{border:0;background:none;padding:9px 16px;font:inherit;font-weight:600;color:var(--mut);border-bottom:2.5px solid transparent;cursor:pointer}
+nav button.on{color:var(--fg);border-bottom-color:var(--a)}
+main{padding:18px 22px 40px;max-width:1240px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media (max-width:800px){.cols{grid-template-columns:1fr}}
+textarea{width:100%;height:230px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);resize:vertical}
+label.h{display:block;font-weight:600;margin-bottom:2px}
+.hint{color:var(--mut);font-size:12.5px;margin:2px 0 8px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:7px;padding:6px 12px;font:inherit;cursor:pointer}
+.btn.pri{background:var(--a);border-color:var(--a);color:#fff;font-weight:600;padding:8px 18px}
+.btn:disabled{opacity:.5;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:1px 9px;margin:2px 4px 2px 0;font-size:12.5px;background:var(--bg)}
+.chip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+select,input[type=text]{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg)}
+.slide h2{font-size:18px;margin:6px 0 2px}
+.lead{margin:6px 0 10px;line-height:1.6}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:600;font-size:12px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.dim td{color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px}
+.grid .slide{border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.grid .slide:hover{border-color:var(--a)}
+.dots{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 2px}
+.dots span{width:9px;height:9px;border-radius:50%;background:var(--line);cursor:pointer}
+.dots span.on{background:var(--a)}
+#tip{position:fixed;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;box-shadow:0 4px 18px rgba(0,0,0,.15);display:none;z-index:9;min-width:220px}
+#tip td{padding:1px 6px;border:0}
+.warn{color:#b54708}
+pre.cmd{white-space:pre-wrap;word-break:break-all;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px}
+</style></head><body>
+<header><h1>__TITLE__</h1><div class="mut small" id="sub"></div>
+<nav><button data-t="in" class="on">1 · Variables</button><button data-t="out">2 · Contributions</button></nav></header>
+<main>
+<section id="t-in">
+ <div class="cols">
+  <div><label class="h" for="drv">Drivers</label><div class="hint">The variables whose contribution you want: assumptions, add-factors, or any variable in the model. One per line or comma-separated. Wildcards (<code>FHPI.*</code>), a geography code (<code>ICAN</code>), an add-factor as its series (<code>FC$.IUSA_A</code>) or <code>AF:FC$.IUSA</code>.</div><textarea id="drv" spellcheck="false" placeholder="FOIL&#10;FRFED&#10;FC$.IUSA_A"></textarea></div>
+  <div><label class="h" for="res">Results</label><div class="hint">The variables to explain. Each one gets its own slide.</div><textarea id="res" spellcheck="false" placeholder="FGDP$.IUSA&#10;FHPI.*"></textarea></div>
+ </div>
+ <div style="margin:12px 0"><label><input type="checkbox" id="hold" checked> Hold the other drivers at scenario A when measuring each one</label>
+  <div class="hint" style="margin-left:22px">On: a chain is not counted twice. If both oil and GDP are drivers, oil's effect that passes through GDP is GDP's; oil keeps the rest. Off: each driver's full effect, which overlap along a chain.</div></div>
+ <div class="bar"><button class="btn pri" id="go">Explain →</button><span id="st" class="mut"></span></div>
+ <div id="static"></div>
+ <div id="found"></div>
+ <div class="card small mut"><b>How a contribution is measured.</b> The equations are re-solved over the window: once with everything at scenario A (base), once per driver with that driver set to its scenario-B path (an add-factor: its B value) and the other drivers held at A, and once with all drivers at B together (joint). A driver's contribution is its run minus the base. <b>Others</b> = (B − A) − joint: everything that does not come through your drivers. <b>Interaction</b> = joint − sum of the drivers: drivers moving together, non-linearity. Shown only when it is not negligible.</div>
+</section>
+<section id="t-out" hidden>
+ <div class="bar">
+  <button class="btn" id="prev">◀</button><select id="pick"></select><button class="btn" id="next">▶</button>
+  <span class="mut small" id="pos"></span>
+  <span style="flex:1"></span>
+  <label class="small">show <select id="units"><option value="lvl">B − A (level)</option><option value="pct">% of A</option></select></label>
+  <label class="small"><select id="view"><option value="one">one slide at a time</option><option value="all">all results</option></select></label>
+  <button class="btn" id="csv">Download CSV</button>
+ </div>
+ <div class="dots" id="dots"></div>
+ <div id="legend" style="margin:6px 0"></div>
+ <div id="slides"></div>
+ <div id="notes"></div>
+</section>
+</main>
+<div id="tip"></div>
+<script>
+const BOOT=__BOOT__;
+const $=s=>document.querySelector(s),esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let DATA=BOOT.data,CUR=0;
+const PAL=['#2563eb','#e8590c','#0ca678','#ae3ec9','#f59f00','#1098ad','#d6336c','#5c940d','#7048e8','#c2255c','#495057','#a61e4d'];
+const OTH='#adb5bd',INT='#dee2e6';
+$('#sub').textContent='Window '+BOOT.window+(BOOT.static?' · saved page (to change the lists, run the command below)':' · local page: type the lists, press Explain');
+$('#drv').value=BOOT.drivers;$('#res').value=BOOT.results;$('#hold').checked=BOOT.hold;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+function tab(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('#t-in').hidden=t!=='in';$('#t-out').hidden=t!=='out';if(t==='out')draw()}
+// ---------- tab 1
+if(BOOT.static){$('#go').disabled=true;$('#st').textContent='This saved page cannot re-solve the model.';
+ $('#static').innerHTML='<div class="card small">To explain other variables, run <code>serve</code> (a local page where you type the lists) or change the lists in this command:<pre class="cmd">'+esc(BOOT.cmd)+'</pre></div>';
+ ['#drv','#res','#hold'].forEach(s=>$(s).disabled=true)}
+$('#go').onclick=async()=>{const body={drivers:$('#drv').value,results:$('#res').value,hold:$('#hold').checked?'1':'0'};
+ $('#go').disabled=true;$('#st').textContent='Re-solving the model …';const t=performance.now();
+ try{const r=await fetch('/api/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();
+  if(d.error){$('#st').innerHTML='<span class="warn">'+esc(d.error)+'</span>';$('#found').innerHTML=notesHtml(d.notes);return}
+  DATA=d;CUR=0;$('#st').textContent=`Done in ${((performance.now()-t)/1000).toFixed(1)}s: ${d.results.length} result(s), ${d.drivers.length} driver(s).`;found();tab('out')}
+ catch(e){$('#st').innerHTML='<span class="warn">Could not reach the local server ('+esc(e.message)+'). Is impact_explain.py serve still running?</span>'}
+ finally{$('#go').disabled=false}};
+function notesHtml(n){return n&&n.length?'<div class="card small">'+n.map(x=>'<div class="warn">'+esc(x)+'</div>').join('')+'</div>':''}
+function found(){if(!DATA){$('#found').innerHTML='';return}
+ $('#found').innerHTML='<div class="card"><b>Drivers</b> '+DATA.drivers.map((d,i)=>`<span class="chip" title="${esc(d.desc)}"><i style="background:${col(i)}"></i>${esc(d.label)}${d.changed?'':' <span class="mut">(same in A and B)</span>'}</span>`).join('')+
+  '<br><b>Results</b> '+DATA.results.map(r=>`<span class="chip" title="${esc(r.desc)}">${esc(r.name)}</span>`).join('')+'</div>'+notesHtml(DATA.notes)}
+const col=i=>PAL[i%PAL.length];
+// ---------- tab 2
+const fmt=(v,u)=>{if(v==null||!isFinite(v))return'–';const a=Math.abs(v);const s=u==='pct'?(a>=10?v.toFixed(1):a>=1?v.toFixed(2):v.toFixed(3))+'%':(a>=1e4?v.toLocaleString(undefined,{maximumFractionDigits:0}):a>=100?v.toFixed(1):a>=1?v.toFixed(2):a>=.01?v.toFixed(3):v.toPrecision(2));return (v>0?'+':'')+s.replace('-','−')};
+function parts(r,u){const conv=(arr)=>arr.map((v,j)=>v==null?null:(u==='pct'?(r.a[j]?v/Math.abs(r.a[j])*100:null):v));
+ const P=[];DATA.drivers.forEach((d,i)=>{if(r.c[i])P.push({label:d.label,color:col(i),v:conv(r.c[i]),up:d.up.includes(r.name),i})});
+ P.push({label:'others (not in your list)',color:OTH,v:conv(r.others),other:true});
+ const gmax=Math.max(1e-12,...r.gap.map(Math.abs).filter(isFinite)),imax=Math.max(0,...r.inter.map(v=>Math.abs(v||0)));
+ if(imax>0.02*gmax)P.push({label:DATA.hold?'interaction':'overlap (counted twice)',color:INT,v:conv(r.inter),inter:true});
+ return {P,gap:conv(r.gap)}}
+function lastIdx(r){for(let j=r.gap.length-1;j>=0;j--)if(r.gap[j]!=null)return j;return r.gap.length-1}
+function chart(r,u,W,H,small){const {P,gap}=parts(r,u),T=DATA.periods.length,ml=small?44:62,mr=10,mt=10,mb=small?22:34,iw=W-ml-mr,ih=H-mt-mb;
+ const pos=Array(T).fill(0),neg=Array(T).fill(0),segs=[];
+ P.forEach(p=>p.v.forEach((v,j)=>{if(v==null||!isFinite(v)||v===0)return;if(v>0){segs.push([p,j,pos[j],pos[j]+v]);pos[j]+=v}else{segs.push([p,j,neg[j]+v,neg[j]]);neg[j]+=v}}));
+ let lo=Math.min(0,...neg,...gap.filter(v=>v!=null&&isFinite(v))),hi=Math.max(0,...pos,...gap.filter(v=>v!=null&&isFinite(v)));if(hi===lo){hi+=1;lo-=1}const pad=(hi-lo)*.06;hi+=pad;lo-=pad;
+ const bw=iw/T,X=j=>ml+j*bw,Y=v=>mt+(hi-v)/(hi-lo)*ih;
+ const step=Math.pow(10,Math.floor(Math.log10((hi-lo)/4))),nice=[1,2,2.5,5,10].map(k=>k*step).find(s=>(hi-lo)/s<=(small?4:6))||step*10;
+ let g='';for(let v=Math.ceil(lo/nice)*nice;v<=hi;v+=nice){const y=Y(v);g+=`<line x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}" stroke="var(--line)" ${Math.abs(v)<nice/1e6?'stroke-width="1.4" stroke="var(--mut)"':''}/><text x="${ml-6}" y="${y+4}" text-anchor="end" font-size="${small?9.5:11}" fill="var(--mut)">${fmt(Math.abs(v)<nice/1e6?0:v,u).replace('+','')}</text>`}
+ const every=Math.max(1,Math.ceil(T/(small?6:14)));DATA.periods.forEach((p,j)=>{if(j%every===0)g+=`<text x="${X(j)+bw/2}" y="${H-mb+(small?14:16)}" text-anchor="middle" font-size="${small?9.5:11}" fill="var(--mut)">${esc(p)}</text>`});
+ segs.forEach(([p,j,a,b])=>{g+=`<rect x="${X(j)+bw*.12}" y="${Y(b)}" width="${bw*.76}" height="${Math.max(.5,Y(a)-Y(b))}" fill="${p.color}"${p.inter?' stroke="var(--mut)" stroke-width=".5" stroke-dasharray="2 2"':''}/>`});
+ let d='';gap.forEach((v,j)=>{if(v==null||!isFinite(v))return;d+=(d?'L':'M')+(X(j)+bw/2)+','+Y(v)});
+ g+=`<path d="${d}" fill="none" stroke="var(--fg)" stroke-width="${small?1.6:2.2}"/>`;
+ if(!small)gap.forEach((v,j)=>{if(v!=null&&isFinite(v))g+=`<circle cx="${X(j)+bw/2}" cy="${Y(v)}" r="2.6" fill="var(--fg)"/>`});
+ g+=`<rect class="hit" x="${ml}" y="${mt}" width="${iw}" height="${ih}" fill="transparent"/>`;
+ return {svg:`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="max-width:100%;height:auto;display:block" data-r="${esc(r.name)}" data-ml="${ml}" data-bw="${bw}">${g}</svg>`,P,gap}}
+function lead(r,u){const {P,gap}=parts(r,u),j=lastIdx(r),per=DATA.periods[j];
+ const items=P.filter(p=>p.v[j]!=null&&isFinite(p.v[j])).sort((a,b)=>Math.abs(b.v[j])-Math.abs(a.v[j]));
+ const tiny=v=>Math.abs(v)<=1e-4*Math.abs(gap[j]||1),near=(v)=>tiny(v)?'≈ 0':fmt(v,u);
+ const top=items.filter(p=>!p.other&&!p.inter&&p.up&&!tiny(p.v[j])).slice(0,4);
+ let s=`By <b>${esc(per)}</b>, ${esc(r.name)} is <b>${fmt(gap[j],u)}</b>${u==='pct'?'':' (B − A)'} in ${esc(DATA.b)} vs ${esc(DATA.a)}. `;
+ if(top.length)s+='Of that, '+top.map(p=>`<span style="color:${p.color};font-weight:600">${esc(p.label)}</span> ${fmt(p.v[j],u)}`).join(', ');
+ const o=P.find(p=>p.other);if(o)s+=`${top.length?'; ':''}others ${near(o.v[j])}`;const it=P.find(p=>p.inter);if(it)s+=`; interaction ${fmt(it.v[j],u)}`;s+='.';
+ // over the whole window
+ const avg=p=>{const v=p.v.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:0};
+ const big=P.filter(p=>!p.inter).map(p=>[p,avg(p)]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))[0];
+ if(big&&Math.abs(big[1])>0)s+=` Over the whole window the biggest part is ${big[0].other?'from <b>others</b>':`<b style="color:${big[0].color}">${esc(big[0].label)}</b>`} (average ${fmt(big[1],u)}).`;
+ const dead=DATA.drivers.filter((d,i)=>!d.up.includes(r.name)&&r.c[i]).map(d=>d.label);if(dead.length)s+=` <span class="mut">Not upstream of ${esc(r.name)}, so 0: ${dead.map(esc).join(', ')}.</span>`;
+ if(r.fit>1e-4)s+=` <span class="warn">The equations reproduce scenario A only to ${(r.fit*100).toFixed(2)}% here, so read small numbers with care.</span>`;
+ return s}
+function table(r,u){const {P,gap}=parts(r,u),j=lastIdx(r);
+ const avg=p=>{const v=p.v.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+ const peak=p=>{let b=null,k=-1;p.v.forEach((v,i)=>{if(v!=null&&isFinite(v)&&(b==null||Math.abs(v)>Math.abs(b))){b=v;k=i}});return [b,k]};
+ let h=`<table><thead><tr><th>Part</th><th class="n">At ${esc(DATA.periods[j])}</th><th class="n">Share at end</th><th class="n">Average</th><th class="n">Largest (when)</th></tr></thead><tbody>`;
+ const tot=gap[j];P.forEach(p=>{const [pk,k]=peak(p),dim=!p.other&&!p.inter&&!p.up;h+=`<tr${dim?' class="dim"':''}><td><span class="chip" style="border:0;padding:0;background:none"><i style="background:${p.color}"></i></span>${esc(p.label)}${dim?' <span class="small">(does not feed it)</span>':''}</td><td class="n">${fmt(p.v[j],u)}</td><td class="n">${tot&&p.v[j]!=null?Math.round(100*p.v[j]/tot)+'%':'–'}</td><td class="n">${fmt(avg(p),u)}</td><td class="n">${fmt(pk,u)}${k>=0?' <span class="mut small">'+esc(DATA.periods[k])+'</span>':''}</td></tr>`});
+ h+=`<tr><td><b>Total: B − A</b></td><td class="n"><b>${fmt(tot,u)}</b></td><td class="n">100%</td><td class="n">${fmt(avg({v:gap}),u)}</td><td></td></tr></tbody></table>`;return h}
+function legend(){if(!DATA)return'';const it=DATA.drivers.map((d,i)=>`<span class="chip" title="${esc(d.desc)}"><i style="background:${col(i)}"></i>${esc(d.label)}</span>`);
+ it.push(`<span class="chip"><i style="background:${OTH}"></i>others (not in your list)</span>`,`<span class="chip"><i style="background:${INT};outline:1px dashed var(--mut)"></i>interaction</span>`,`<span class="chip"><i style="background:var(--fg);height:3px;vertical-align:3px"></i>total B − A</span>`);return it.join('')}
+function draw(){if(!DATA){$('#slides').innerHTML='<div class="card">Fill in the lists on the first tab and press <b>Explain</b>.</div>';return}
+ const u=$('#units').value,v=$('#view').value,R=DATA.results;CUR=Math.max(0,Math.min(CUR,R.length-1));
+ $('#pick').innerHTML=R.map((r,i)=>`<option value="${i}"${i===CUR?' selected':''}>${esc(r.name)}${r.desc?' — '+esc(r.desc.slice(0,50)):''}</option>`).join('');
+ $('#pos').textContent=`${CUR+1} of ${R.length}`;$('#legend').innerHTML=legend();$('#notes').innerHTML=notesHtml(DATA.notes);
+ $('#dots').innerHTML=R.length>1&&R.length<=80?R.map((r,i)=>`<span class="${i===CUR?'on':''}" data-i="${i}" title="${esc(r.name)}"></span>`).join(''):'';
+ ['#prev','#next','#pick','#pos','#dots'].forEach(s=>$(s).style.visibility=v==='one'?'visible':'hidden');
+ if(v==='one'){const r=R[CUR],c=chart(r,u,1180,420,false);
+  $('#slides').innerHTML=`<div class="slide"><h2>${esc(r.name)}</h2><div class="mut">${esc(r.desc)}</div><div class="lead">${lead(r,u)}</div>${c.svg}<div style="margin-top:12px">${table(r,u)}</div></div>`}
+ else $('#slides').innerHTML='<div class="grid">'+R.map((r,i)=>{const c=chart(r,u,420,210,true),j=lastIdx(r);return `<div class="slide" data-i="${i}"><b>${esc(r.name)}</b> <span class="mut small">${fmt(parts(r,u).gap[j],u)} at ${esc(DATA.periods[j])}</span><div class="mut small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.desc)}</div>${c.svg}</div>`}).join('')+'</div>';
+ tipWire()}
+function tipWire(){const tip=$('#tip'),u=$('#units').value;
+ document.querySelectorAll('#slides svg').forEach(sv=>{const r=DATA.results.find(x=>x.name===sv.dataset.r),ml=+sv.dataset.ml,bw=+sv.dataset.bw;
+  sv.onmousemove=e=>{const bb=sv.getBoundingClientRect(),sc=bb.width/sv.viewBox.baseVal.width,x=(e.clientX-bb.left)/sc,j=Math.floor((x-ml)/bw);
+   if(j<0||j>=DATA.periods.length){tip.style.display='none';return}const {P,gap}=parts(r,u);
+   tip.innerHTML=`<b>${esc(r.name)} · ${esc(DATA.periods[j])}</b><table>${P.filter(p=>p.v[j]!=null).sort((a,b)=>Math.abs(b.v[j])-Math.abs(a.v[j])).map(p=>`<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${p.color}"></i> ${esc(p.label)}</td><td style="text-align:right">${fmt(p.v[j],u)}</td></tr>`).join('')}<tr><td><b>total B − A</b></td><td style="text-align:right"><b>${fmt(gap[j],u)}</b></td></tr></table>`;
+   tip.style.display='block';tip.style.left=Math.min(innerWidth-tip.offsetWidth-10,e.clientX+14)+'px';tip.style.top=Math.min(innerHeight-tip.offsetHeight-10,e.clientY+14)+'px'};
+  sv.onmouseleave=()=>tip.style.display='none'})}
+$('#prev').onclick=()=>{CUR=(CUR-1+DATA.results.length)%DATA.results.length;draw()};
+$('#next').onclick=()=>{CUR=(CUR+1)%DATA.results.length;draw()};
+$('#pick').onchange=()=>{CUR=+$('#pick').value;draw()};
+$('#dots').onclick=e=>{const s=e.target.closest('[data-i]');if(s){CUR=+s.dataset.i;draw()}};
+$('#slides').onclick=e=>{const s=e.target.closest('.grid .slide');if(s){CUR=+s.dataset.i;$('#view').value='one';draw();scrollTo(0,0)}};
+['#units','#view'].forEach(s=>$(s).onchange=draw);
+document.addEventListener('keydown',e=>{if($('#t-out').hidden||!DATA||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#prev').click()});
+$('#csv').onclick=()=>{if(!DATA)return;const rows=[['result','part','period','B - A','% of A']];
+ DATA.results.forEach(r=>{const ps=DATA.drivers.map((d,i)=>[d.label,r.c[i]]).filter(x=>x[1]);ps.push(['others',r.others],['interaction',r.inter],['total (B - A)',r.gap]);
+  ps.forEach(([l,v])=>v.forEach((x,j)=>rows.push([r.name,l,DATA.periods[j],x==null?'':x,x==null||!r.a[j]?'':x/Math.abs(r.a[j])*100])))});
+ const csv=rows.map(r=>r.map(c=>/[",\n]/.test(String(c))?'"'+String(c).replace(/"/g,'""')+'"':c).join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='contributions.csv';a.click()};
+found();if(DATA)tab('out');
+</script></body></html>

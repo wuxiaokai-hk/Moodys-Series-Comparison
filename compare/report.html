@@ -1,0 +1,1082 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scenario comparison: __TITLE__</title>
+<style>
+:root{--bg:#fff;--fg:#1d2433;--mut:#667085;--line:#e4e7ec;--card:#f7f8fa;--a:#2563eb;--b:#d9480f;--pos:#0f9d58;--neg:#d92d20;--hl:#fff5d6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--fg:#e6e9ef;--mut:#98a2b3;--line:#2a2f3a;--card:#171b23;--a:#6c9cff;--b:#ff8a4c;--pos:#3ccb7f;--neg:#ff6b5e;--hl:#3a3216}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:16px 20px 8px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0 0 4px}
+h2{font-size:16px;margin:18px 0 8px}
+.mut{color:var(--mut)}
+.small{font-size:12px}
+.wrap{padding:12px 20px 40px;max-width:1300px}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding:8px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+nav button{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:6px 12px;border-radius:16px;cursor:pointer;font:inherit}
+nav button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.kpis{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:120px}
+.kpi b{display:block;font-size:20px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+input,select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+input[type=text]{min-width:220px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--bg);cursor:pointer;white-space:nowrap;font-weight:600;font-size:12px;color:var(--mut)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.cl{cursor:pointer}
+tr.cl:hover{background:var(--card)}
+.tw{overflow-x:auto}
+a.v{color:var(--a);cursor:pointer;text-decoration:none;font-weight:500}
+a.v:hover{text-decoration:underline}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--line);background:var(--card);white-space:nowrap}
+.bX{border-color:#c4320a;color:#c4320a}.bF{border-color:#7a5af8;color:#7a5af8}.bA{border-color:#b54708;color:#b54708}.bE{color:var(--mut)}.bN{color:var(--mut);border-style:dashed}
+#det{position:fixed;top:0;right:0;bottom:0;width:min(760px,100%);background:var(--bg);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.12);overflow-y:auto;transform:translateX(105%);transition:transform .2s;z-index:20;padding:14px 18px 60px}
+#det.open{transform:none}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit}
+pre.eq{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px solid var(--line);padding:8px;border-radius:8px;font-size:12px;margin:6px 0}
+svg text{fill:var(--mut);font-size:11px}
+.bars td{padding:3px 6px}
+.bar{height:12px;border-radius:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.hint{font-size:12px;color:var(--mut);margin:4px 0 8px}
+.path{margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.step{display:inline-block;margin:2px 0}
+.arrow{color:var(--mut);margin:0 6px}
+.hide{display:none}
+</style></head><body>
+<header>
+<h1>Scenario comparison</h1>
+<div id="sub" class="mut"></div>
+</header>
+<nav id="tabs"></nav>
+<div class="wrap">
+<section id="t-story"></section>
+<section id="t-sum" class="hide"></section>
+<section id="t-top" class="hide"></section>
+<section id="t-entry" class="hide"></section>
+<section id="t-afx" class="hide"></section>
+<section id="t-eqs" class="hide"></section>
+<section id="t-imp" class="hide"></section>
+<section id="t-inf" class="hide"></section>
+<section id="t-lay" class="hide"></section>
+<section id="t-stem" class="hide"></section>
+<section id="t-geo" class="hide"></section>
+<section id="t-path" class="hide"></section>
+</div>
+<div id="det"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const D=JSON.parse(document.getElementById('data').textContent);
+const M=D.meta, NI={}; D.nodes.forEach((n,i)=>NI[n]=i);
+const CH=D.nodes.map(()=>[]); D.par.forEach((ps,i)=>ps.forEach(p=>CH[p].push(i)));
+const ROW={}; D.rows.forEach(r=>ROW[r[0]]=r);
+const KT={Q:'equation changed',X:'potential exogenous',F:'add-factor',A:'mostly add-factor',E:'formula',N:'not evaluable','-':''};
+const KL={Q:'Its equation is different in A and B (changed, added or dropped); that switch is reported as one effect, together with its add-factor',X:'No equation computes this variable in the files given, so it is treated as exogenous: set directly by the scenario',F:'An add-factor series (name ends in '+D.meta.af_suffix+')',A:'Has an equation, but most of its change comes from its add-factor / residual, not from its drivers',E:'Change is explained by its equation (formula) drivers',N:'Has an equation that could not be evaluated'};
+const SERVE=D.meta.serve&&location.protocol.startsWith('http');
+const EXOG=new Set(D.meta.exog||[]);
+const ES=D.eqstat||{};
+function afWord(n){const st=ES[n];return st==='changed'?'equation changed':st==='only_a'?'equation dropped in B':st==='only_b'?'equation added in B':'add-factor'}
+function afText(n){return afWord(n)+(ES[n]?': ':' on ')+n}
+function afLink(n){return `<i>${afWord(n)}${ES[n]?':':' on'}</i> ${vlink(n)}`}
+const $=(s,e=document)=>e.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmt(v){if(v==null||isNaN(v))return'–';if(v===0||Math.abs(v)<1e-9)return'0';const a=Math.abs(v);if(a>=1e4)return v.toLocaleString(undefined,{maximumFractionDigits:0});return Number(v.toPrecision(4)).toString()}
+function pct(v){if(v==null||isNaN(v))return'–';return(v>0?'+':'')+v.toFixed(2)+'%'}
+function cls(v){return v>0?'pos':v<0?'neg':''}
+function badge(k,n){if(n&&EXOG.has(n))return `<span class="badge bX" title="Has an equation, but the modeller set it exogenously (--exog)">set by modeller</span>`;return k&&k!=='-'?`<span class="badge b${k}" title="${esc(KL[k]||'')}">${KT[k]}</span>`:''}
+function vlink(n){return `<a class="v" data-v="${esc(n)}">${esc(n)}</a>`}
+function desc(n){const r=ROW[n];return r?r[1]:(D.desc[n]||'')}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-v]');if(a){e.preventDefault();show(a.dataset.v)}});
+
+// ---------- tabs
+const TABS=[['story','Summary'],['sum','Overview'],['top','Key changes'],['entry','Where B starts'],['afx','Formula vs add-factor'],['stem','By concept'],['geo','By geography'],['eqs','Equations A vs B'],['imp','Importance'],['inf','Influence'],['lay','Layers'],['path','Impact X → Y']];
+$('#tabs').innerHTML=TABS.filter(t=>t[0]==='story'?D.summary:t[0]==='imp'?D.imp:t[0]==='eqs'?(D.eqdiff&&D.eqdiff.length):t[0]==='afx'?D.afrows.length:t[0]==='inf'?M.has_eqs:t[0]==='lay'?!!D.layers:(t[0]!=='stem'&&t[0]!=='geo')||D[t[0]].length).map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('');
+function tab(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));TABS.forEach(x=>$('#t-'+x[0]).classList.toggle('hide',x[0]!==t))}
+$('#tabs').addEventListener('click',e=>{if(e.target.dataset.t)tab(e.target.dataset.t)});
+$('#sub').innerHTML=`<b>A</b> = ${esc(M.a)} &nbsp; vs &nbsp; <b>B</b> = ${esc(M.b)} &nbsp;·&nbsp; window ${M.ws}–${M.we} &nbsp;·&nbsp; generated ${M.generated}`;
+
+// ---------- summary + transmission map
+(function(){const S=D.summary;if(!S)return;
+ const NP=S.per.length,lab={};S.shocks.forEach(x=>lab[x.id]=x.id.startsWith('AF:')?afText(x.target):x.series);
+ const nm=id=>lab[id]||(id.startsWith('AF:')?afText(id.slice(3)):id);
+ const lnk=id=>id.startsWith('AF:')?afLink(id.slice(3)):vlink(id);
+ let h=`<div class="card">${S.text.intro.map(esc).join(' ')} ${S.text.spread.map(esc).join(' ')}</div>
+ <h2>What the scenario changed</h2><div class="hint">The shocks B is built on, ordered by how much of the key variables they explain.</div>
+ <div class="tw"><table><thead><tr><th>Shock</th><th>Description</th><th>From</th><th class="n">Largest change</th><th class="n">At ${esc(M.we)}</th><th class="n" title="Sum over key variables of the share of their movement (whole window) that this shock explains">Weight in key variables</th></tr></thead><tbody>${S.shocks.slice(0,15).map(x=>`<tr><td>${x.id.startsWith('AF:')&&x.series!==x.target?`${vlink(x.series)} <span class="small mut">→ ${esc(x.target)}</span>`:x.id.startsWith('AF:')?afLink(x.target):vlink(x.series)}</td><td class="small">${esc(x.desc).slice(0,60)}</td><td>${esc(x.first)}</td><td class="n ${cls(x.dmax)}">${fmt(x.dmax)} <span class="small">(${pct(x.pmax)}, ${esc(x.tmax)})</span></td><td class="n ${cls(x.pend)}">${pct(x.pend)}</td><td class="n">${x.w?x.w.toFixed(2):'–'}</td></tr>`).join('')}</tbody></table></div>
+ <h2>Key variables and where their gaps come from</h2><div class="hint">Key variables are picked automatically as the changed variables that the most other variables depend on (one per concept). Use <code>--key</code> to choose your own. Each share re-solves every equation upstream with only that shock switched from A to B.</div>
+ <div class="ctl" style="align-items:center"><span class="small mut">Quarter</span><input type="range" id="ssl" min="0" max="${NP-1}" value="${NP-1}" style="flex:1;min-width:200px"><b id="slab"></b></div>
+ <div id="smap"></div><div id="skeys"></div>
+ <h2>In words</h2><ul>${S.text.shocks.length?'<li><b>Shocks:</b><ul>'+S.text.shocks.map(t=>`<li>${esc(t)}</li>`).join('')+'</ul></li>':''}${S.text.keys.length?'<li><b>Key variables:</b><ul>'+S.text.keys.map(t=>`<li>${esc(t)}</li>`).join('')+'</ul></li>':''}</ul>`;
+ $('#t-story').innerHTML=h;
+ const upd=()=>{const i=+$('#ssl').value;$('#slab').textContent=S.per[i];$('#smap').innerHTML=mapSVG(S,i,nm);mapZoom();
+  $('#skeys').innerHTML=`<div class="tw"><table><thead><tr><th>Key variable</th><th>Description</th><th class="n">Gap %</th><th>Main sources of the gap at ${esc(S.per[i])}</th></tr></thead><tbody>${S.keys.map(k=>{const a=S.attr[k],nd=S.map.nodes.find(n=>n.id===k),gp=nd?nd.pgap[i]:null;
+   let src='<span class="mut small">not evaluable</span>';if(a){const g=a.gap[i];src=g?a.rows.map(r=>[r[0],(r[1][i]||0)/g]).filter(r=>Math.abs(r[1])>=.005).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).slice(0,4).map(r=>`${lnk(r[0])} <b>${Math.round(100*r[1])}%</b>`).join(' · ')||'<span class="mut small">none above 0.5%</span>':'<span class="mut small">no gap this quarter</span>'}
+   return `<tr><td>${vlink(k)}</td><td class="small">${esc(desc(k)).slice(0,50)}</td><td class="n ${cls(gp)}">${pct(gp)}</td><td class="small">${src}</td></tr>`}).join('')}</tbody></table></div>`};
+ $('#ssl').addEventListener('input',upd);upd();
+})();
+var MV;
+function mapZoom(){const sv=$('#msvg');if(!sv)return;const set=()=>sv.setAttribute('viewBox',MV.v.join(' '));
+ const zoomAt=(f,cx,cy)=>{const [x,y,w,h]=MV.v,nw=Math.min(MV.full[2]*2,Math.max(MV.full[2]/12,w*f)),k=nw/w,nh=h*k;MV.v=[cx-(cx-x)*k,cy-(cy-y)*k,nw,nh];set()};
+ const toSvg=(ex,ey)=>{const r=sv.getBoundingClientRect(),[x,y,w,h]=MV.v,sc=Math.max(w/r.width,h/r.height),ox=(r.width*sc-w)/2,oy=(r.height*sc-h)/2;return[x-ox+(ex-r.left)*sc,y-oy+(ey-r.top)*sc,sc]};
+ sv.addEventListener('wheel',e=>{e.preventDefault();const [cx,cy]=toSvg(e.clientX,e.clientY);zoomAt(e.deltaY>0?1.15:1/1.15,cx,cy)},{passive:false});
+ let drag=null,moved=false;
+ sv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,MV.v.slice()];moved=false;sv.style.cursor='grabbing'});
+ window.addEventListener('pointermove',e=>{if(!drag)return;const sc=toSvg(0,0)[2],dx=(e.clientX-drag[0])*sc,dy=(e.clientY-drag[1])*sc;if(Math.abs(dx)+Math.abs(dy)>2)moved=true;MV.v=[drag[2][0]-dx,drag[2][1]-dy,drag[2][2],drag[2][3]];set()});
+ window.addEventListener('pointerup',()=>{if(drag){drag=null;sv.style.cursor='grab'}});
+ sv.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);
+ document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{const [x,y,w,h]=MV.v;if(b.dataset.z==='reset'){MV.v=MV.full.slice();set()}else zoomAt(b.dataset.z==='in'?1/1.3:1.3,x+w/2,y+h/2)})}
+function mapSVG(S,i,nm){
+ const N=S.map.nodes,E=S.map.edges,id2=new Map(N.map((n,k)=>[n.id,k]));
+ // layers: shocks at 0, others = shortest number of map links from any shock
+ const L=new Array(N.length).fill(Infinity),q=[];N.forEach((n,k)=>{if(n.shock){L[k]=0;q.push(k)}});
+ const out=N.map(()=>[]);E.forEach(e=>{const a=id2.get(e[0]),b=id2.get(e[1]);if(a!=null&&b!=null)out[a].push(b)});
+ while(q.length){const u=q.shift();for(const v of out[u])if(L[v]>L[u]+1){L[v]=L[u]+1;q.push(v)}}
+ const mx=Math.max(0,...L.filter(isFinite));N.forEach((n,k)=>{if(!isFinite(L[k]))L[k]=mx+1});
+ const nl=Math.max(...L)+1,cols=[...Array(nl)].map(()=>[]);N.forEach((n,k)=>cols[L[k]].push(k));
+ const ins=N.map(()=>[]);E.forEach(e=>{const a=id2.get(e[0]),b=id2.get(e[1]);if(a!=null&&b!=null)ins[b].push(a)});
+ const pos=new Array(N.length);cols.forEach((c,ci)=>{if(ci>0)c.sort((x,y)=>{const m=z=>ins[z].length?ins[z].reduce((s,p)=>s+(pos[p]||0),0)/ins[z].length:99;return m(x)-m(y)});c.forEach((k,r)=>pos[k]=r)});
+ const W=1000,BW=150,BH=40,gapY=18,maxR=Math.max(...cols.map(c=>c.length)),H=Math.max(160,maxR*(BH+gapY)+30);
+ const cx=ci=>14+ci*((W-BW-28)/Math.max(1,nl-1)),cy=(ci,r)=>{const n=cols[ci].length,tot=n*BH+(n-1)*gapY;return (H-tot)/2+r*(BH+gapY)};
+ const P=N.map((n,k)=>({x:cx(L[k]),y:cy(L[k],pos[k])}));
+ const col=v=>{if(v==null)return'var(--card)';const a=Math.min(1,Math.abs(v)/3);return v<0?`rgba(217,45,32,${.12+.55*a})`:`rgba(15,157,88,${.12+.55*a})`};
+ let ed='';E.forEach(e=>{const a=id2.get(e[0]),b=id2.get(e[1]);if(a==null||b==null)return;const sh=e[3]?e[3][i]:null,w=sh==null?1:1+9*Math.min(1,Math.abs(sh));
+  const x1=P[a].x+BW,y1=P[a].y+BH/2,x2=P[b].x,y2=P[b].y+BH/2;let d,fwd=x2>x1+4,lx,ly;
+  if(fwd){const m=(x1+x2)/2;d=`M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`;lx=x2-18;ly=y2-5}
+  else if(Math.abs(P[a].x-P[b].x)<2){const xr=x1+34;d=`M${x1},${y1} C${xr},${y1} ${xr},${y2} ${x1},${y2}`;lx=xr-4;ly=(y1+y2)/2}
+  else{const yy=H+18;d=`M${P[a].x+BW/2},${P[a].y+BH} C${P[a].x+BW/2},${yy} ${P[b].x+BW/2},${yy} ${P[b].x+BW/2},${P[b].y+BH}`;lx=null}
+  ed+=`<path d="${d}" fill="none" stroke="${sh!=null&&sh<0?'var(--neg)':'var(--mut)'}" stroke-opacity="${fwd?(sh==null?.35:.35+.5*Math.min(1,Math.abs(sh))):.28}" stroke-width="${fwd?w:Math.min(w,4)}" ${e[2]>1||!fwd?'stroke-dasharray="6,4"':''}><title>${esc(nm(e[0]))} → ${esc(e[1])}: ${sh==null?'share n/a':Math.round(100*sh)+'% of its gap'}${e[2]>1?' (via '+(e[2]-1)+' other variable(s))':''}</title></path>`;
+  if(lx!=null&&sh!=null&&Math.abs(sh)>=.05)ed+=`<text x="${lx}" y="${ly}" text-anchor="end" style="font-size:10px;font-weight:600">${Math.round(100*sh)}%</text>`});
+ let nd=N.map((n,k)=>{const v=n.pgap[i],lb=n.id.startsWith('AF:')?afWord(n.id.slice(3)):n.id;return `<g class="mn" data-v="${esc(n.id.startsWith('AF:')?n.id.slice(3):n.id)}" style="cursor:pointer"><rect x="${P[k].x}" y="${P[k].y}" width="${BW}" height="${BH}" rx="8" fill="${col(v)}" stroke="${n.shock?'#c4320a':'var(--line)'}" stroke-width="${n.shock?2:1}"/><text x="${P[k].x+8}" y="${P[k].y+16}" style="font-size:12px;fill:var(--fg);font-weight:600">${esc(lb.length>22?lb.slice(0,21)+'…':lb)}</text><text x="${P[k].x+8}" y="${P[k].y+31}" style="font-size:11px">${n.id.startsWith('AF:')?esc(n.id.slice(3)):(v==null?'':pct(v))}${n.shock&&!n.id.startsWith('AF:')?' · shock':''}</text><title>${esc(n.label)}${n.desc?' — '+esc(n.desc):''}: ${pct(v)} vs A</title></g>`}).join('');
+ const full=[0,0,W,H+30];if(!MV||MV.full[2]!==W||MV.full[3]!==H+30)MV={full,v:full.slice()};
+ return `<div class="ctl" style="margin:4px 0"><button class="btn" data-z="in" title="Zoom in">＋</button><button class="btn" data-z="out" title="Zoom out">－</button><button class="btn" data-z="reset">Reset view</button><span class="small mut">Scroll to zoom, drag to move.</span></div><div style="border:1px solid var(--line);border-radius:10px;overflow:hidden"><svg id="msvg" viewBox="${MV.v.join(' ')}" width="100%" style="height:${Math.min(640,Math.max(260,(H+30)*0.9))}px;cursor:grab;touch-action:none;display:block" preserveAspectRatio="xMidYMid meet">${ed}${nd}</svg></div><div class="small mut">Left: the scenario's shocks (red border). Moving right: key variables in the order the shocks reach them, coloured by their gap vs A (green above, red below). Solid lines are equation links; thickness and % = share of the receiving variable's gap that comes from that link. Dashed lines either pass through variables not shown or feed back to the left (model feedback loops). Hover for details; click a box to open it.</div>`}
+
+// ---------- overview
+(function(){
+ const kinds={},ccs={};D.rows.forEach(r=>{kinds[r[9]]=(kinds[r[9]]||0)+1;ccs[r[10]]=(ccs[r[10]]||0)+1});
+ let h=`<div class="kpis"><div class="kpi"><span class="mut small">series in both</span><b>${M.n_common.toLocaleString()}</b></div>
+ <div class="kpi"><span class="mut small">differ between A and B</span><b>${M.n_diff.toLocaleString()}</b></div>`;
+ if(M.has_eqs){h+=`<div class="kpi"><span class="mut small">changed directly (assumption / add-factor)</span><b>${(ccs.D||0).toLocaleString()}</b></div>
+ <div class="kpi"><span class="mut small">moved only through their formula</span><b>${(ccs.M||0).toLocaleString()}</b></div>
+ <div class="kpi"><span class="mut small">changed assumptions (no equation)</span><b>${(kinds.X||0).toLocaleString()}</b></div>
+ <div class="kpi"><span class="mut small">add-factor series changed</span><b>${(kinds.F||0).toLocaleString()}</b></div>
+ <div class="kpi"><span class="mut small">variables driven mostly by add-factors</span><b>${(kinds.A||0).toLocaleString()}</b></div>`}
+ h+=`</div><p class="mut small">Comparison window ${M.ws}–${M.we} (data ${M.first}–${M.last}). ${M.n_only_a?M.n_only_a+' series only in A. ':''}${M.n_only_b?M.n_only_b+' series only in B. ':''}</p>`;
+ h+=`<h2>Biggest changes</h2><div class="hint">Score = largest gap between B and A, divided by the series' typical period-to-period move in A, so series in different units can be ranked together.</div>`;
+ h+=tableHTML(D.rows.slice(0,15));
+ if(D.entry.length){h+=`<h2>Where scenario B departs from A first</h2><div class="hint">Assumptions (no equation), add-factor series that changed, and variables whose gap comes mostly from their add-factor rather than their formula. These are the shocks the scenario is built on — everything else follows through the equations.</div>`;
+  h+=tableHTML(D.entry.slice(0,15).map(e=>ROW[e[0]]).filter(Boolean),'first')}
+ if(M.eqs){h+=`<p class="mut small">Equations loaded: ${esc(Object.entries(M.eqs).map(([k,v])=>k+' '+v).join(', '))}</p>`}
+ $('#t-sum').innerHTML=h;
+})();
+
+function tableHTML(rows,sortHint){
+ return `<div class="tw"><table><thead><tr><th>Series</th><th>Description</th><th class="n">Score</th><th class="n">Max gap</th><th class="n">Max gap %</th><th class="n">Gap at end %</th><th>Diverges</th><th>Type</th></tr></thead><tbody>${rows.map(r=>`<tr class="cl" data-v="${esc(r[0])}"><td><a class="v">${esc(r[0])}</a></td><td class="small">${esc(r[1]).slice(0,80)}</td><td class="n">${fmt(r[3])}</td><td class="n ${cls(r[4])}">${fmt(r[4])}</td><td class="n ${cls(r[5])}">${pct(r[5])}</td><td class="n ${cls(r[7])}">${pct(r[7])}</td><td>${esc(r[8])}</td><td>${badge(r[9],r[0])}</td></tr>`).join('')}</tbody></table></div>`}
+
+// ---------- key changes (filterable, complete list)
+const CC={D:'changed directly',M:'via formula only',U:'not evaluable','':''};
+const CCL={D:'Changed directly: an assumption, an add-factor series, or its equation\'s add-factor changed',M:'Same equation and same add-factor in both scenarios; it moved only because its inputs moved',U:'Its equation could not be evaluated, so this cannot be told'};
+function ccBadge(c){return c?`<span class="small ${c==='D'?'':'mut'}" title="${esc(CCL[c]||'')}">${CC[c]}</span>`:''}
+let KC={};
+(function(){
+ const geos=[...new Set(D.rows.map(r=>r[2]).filter(Boolean))].sort();
+ let h=`<div class="hint">Every series that differs between A and B. ${M.has_eqs?'<b>Changed directly</b> = an assumption or add-factor changed. <b>Via formula only</b> = same equation and same add-factor; it moved only because its inputs moved.':''}</div>
+ <div class="ctl"><input type="text" id="q" placeholder="Search name or description (regex ok)">
+ ${M.has_eqs?`<select id="cc"><option value="">All changed series</option><option value="D">Changed directly</option><option value="M">Moved via formula only</option><option value="U">Not evaluable</option></select>`:''}
+ ${geos.length>1?`<select id="g"><option value="">All geographies</option>${D.rows.some(r=>!r[2])?'<option value="__none__">(no geography)</option>':''}${geos.map(g=>`<option>${esc(g)}</option>`).join('')}</select>`:''}
+ ${M.has_eqs?`<select id="k"><option value="">All types</option><option value="X">Potential exogenous</option><option value="Q">Equation changed</option><option value="F">Add-factor series</option><option value="A">Mostly add-factor</option><option value="E">Formula</option><option value="N">Not evaluable</option></select>`:''}
+ <select id="dir"><option value="">Up or down</option><option value="u">B above A</option><option value="d">B below A</option></select>
+ <button class="btn" id="csv">Download CSV</button></div>
+ <div id="cnt" class="hint"></div><div class="tw"><table id="tt"><thead><tr>
+ <th data-c="0">Series</th><th data-c="1">Description</th><th data-c="3" class="n">Score ▾</th><th data-c="4" class="n">Max gap</th><th data-c="5" class="n">Max gap %</th><th data-c="7" class="n">Gap at end %</th><th data-c="8">Diverges</th><th data-c="9">Type</th>${M.has_eqs?'<th data-c="10">Change</th>':''}</tr></thead><tbody></tbody></table></div><div class="ctl" id="more"></div>`;
+ $('#t-top').innerHTML=h;
+ let sc=3,sd=-1,lim=500,cur=[];
+ function filt(){
+  const q=$('#q').value.trim();let rx=null;try{rx=q?new RegExp(q,'i'):null}catch(e){rx=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i')}
+  const g=$('#g')?$('#g').value:'',k=$('#k')?$('#k').value:'',c=$('#cc')?$('#cc').value:'',dr=$('#dir').value;
+  let rs=D.rows.filter(r=>(!rx||rx.test(r[0])||rx.test(r[1]))&&(!g||(g==='__none__'?!r[2]:r[2]===g))&&(!k||r[9]===k)&&(!c||r[10]===c)&&(!dr||(dr==='u'?r[4]>0:r[4]<0)));
+  rs.sort((x,y)=>{let a=x[sc],b=y[sc];if(typeof a==='number'||typeof b==='number'){a=a==null?-Infinity:Math.abs(a);b=b==null?-Infinity:Math.abs(b)}return a<b?-sd:a>b?sd:0});
+  return rs}
+ function render(){
+  cur=filt();
+  $('#cnt').textContent=cur.length.toLocaleString()+' series'+(cur.length>lim?` (showing ${lim.toLocaleString()})`:'')+' · numeric columns sort by size, ignoring sign';
+  $('#tt tbody').innerHTML=cur.slice(0,lim).map(r=>`<tr class="cl" data-v="${esc(r[0])}"><td><a class="v">${esc(r[0])}</a></td><td class="small">${esc(r[1]).slice(0,80)}</td><td class="n">${fmt(r[3])}</td><td class="n ${cls(r[4])}">${fmt(r[4])}</td><td class="n ${cls(r[5])}">${pct(r[5])}</td><td class="n ${cls(r[7])}">${pct(r[7])}</td><td>${esc(r[8])}</td><td>${badge(r[9],r[0])}</td>${M.has_eqs?`<td>${ccBadge(r[10])}</td>`:''}</tr>`).join('');
+  $('#more').innerHTML=cur.length>lim?`<button class="btn" id="m1">Show ${Math.min(2000,cur.length-lim).toLocaleString()} more</button><button class="btn" id="m2">Show all ${cur.length.toLocaleString()}</button>`:'';
+  if(cur.length>lim){$('#m1').onclick=()=>{lim+=2000;render()};$('#m2').onclick=()=>{lim=cur.length;render()}}}
+ ['q','g','k','cc','dir'].forEach(id=>{const e=$('#'+id);if(e)e.addEventListener('input',()=>{lim=500;render()})});
+ $('#tt thead').addEventListener('click',e=>{const c=e.target.dataset.c;if(c==null)return;const ci=+c;if(ci===sc)sd=-sd;else{sc=ci;sd=(ci<=2||ci>=8)?1:-1}document.querySelectorAll('#tt th').forEach(t=>t.textContent=t.textContent.replace(/ [▾▴]$/,''));e.target.textContent+=sd<0?' ▾':' ▴';render()});
+ $('#csv').onclick=()=>{const q=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const hdr=['series','description','geo','score','max_gap','max_gap_pct','end_gap','end_gap_pct','first_divergence','type','change'];
+  const lines=[hdr.join(',')].concat(cur.map(r=>[r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7],r[8],KT[r[9]]||r[9],CC[r[10]]||''].map(q).join(',')));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));a.download='changed_series.csv';document.body.appendChild(a);a.click();a.remove()};
+ KC={set:(o)=>{['q','g','k','cc','dir'].forEach(id=>{const e=$('#'+id);if(e)e.value=o[id]||''});lim=500;render();tab('top')}};
+ render();
+})();
+
+// ---------- entry points
+(function(){
+ let h=`<div class="hint">${M.has_eqs?'Ordered by when each first diverges. <b>Assumptions</b> have no equation in the model, so they are set by the scenario directly. <b>Add-factor</b> series that changed, and variables whose gap comes mostly (≥'+Math.round(M.adj_thr*100)+'%) from their add-factor rather than their formula. Start here to see what the scenario actually changed.':'No equations were loaded, so assumptions cannot be told apart from model outcomes. Listed instead: series ordered by when they first diverge.'}</div>`;
+ const rows=M.has_eqs?D.entry.map(e=>ROW[e[0]]).filter(Boolean):D.rows.slice().sort((a,b)=>a[8]<b[8]?-1:a[8]>b[8]?1:b[3]-a[3]).slice(0,300);
+ h+=`<div class="hint">${rows.length.toLocaleString()} series</div>`+tableHTML(rows.slice(0,500));
+ $('#t-entry').innerHTML=h;
+})();
+
+// ---------- formula vs add-factor (time slider)
+(function(){if(!D.afrows.length)return;
+ const NP=D.afrows[0][5].length,P=i=>D.per[i+D.wsi];
+ $('#t-afx').innerHTML=`<div class="hint">For every variable with an equation: how much of its gap (B−A) comes from its <b>formula</b> (its inputs changed) versus its <b>add-factor</b> (${esc(M.af_suffix)} series or residual changed). The equation is the same in both scenarios, so whatever the formula does not explain comes from the add-factor. Move the slider to check any quarter, or use the whole window.</div>
+ <div class="ctl" style="align-items:center"><select id="amode"><option value="p">At one quarter</option><option value="w">Whole window (sum of all quarters)</option></select>
+ <input type="range" id="asl" min="0" max="${NP-1}" value="${NP-1}" style="flex:1;min-width:200px"><b id="alab">${esc(P(NP-1))}</b></div>
+ <div class="ctl"><input type="text" id="aq" placeholder="Search"><select id="am"><option value="">All</option><option value="af" selected>Add-factor changed</option><option value="maf">Mostly add-factor (≥50%)</option><option value="f">Formula only</option></select><select id="as"><option value="s">Sort by size of change</option><option value="a">Sort by add-factor share</option></select></div><div id="acnt" class="hint"></div>
+ <div class="tw"><table><thead><tr><th>Series</th><th>Description</th><th class="n">Gap (B−A)</th><th class="n">From formula</th><th class="n">From add-factor</th><th class="n">Other</th><th>Add-factor series</th></tr></thead><tbody id="atb"></tbody></table></div><div class="ctl" id="amore"></div>`;
+ const sh=v=>v==null?'–':Math.round(v*100)+'%';let lim=500;
+ const val=(x,i,w)=>{const sum=a=>a?a.reduce((s,v)=>s+(v||0),0):0;if(w)return[sum(x[5]),sum(x[6]),sum(x[7])];return[x[5][i],x[6][i],x[7]?x[7][i]:0]};
+ const r=()=>{const q=$('#aq').value.trim().toUpperCase(),m=$('#am').value,w=$('#amode').value==='w',i=+$('#asl').value;
+  $('#asl').disabled=w;$('#alab').textContent=w?`${M.ws}–${M.we}`:P(i);
+  let rs=D.afrows.map(x=>{const [g,f,a]=val(x,i,w),ok=g!=null&&Math.abs(g)>1e-12;return [x,g,ok?f/g:null,ok?(a||0)/g:null,ok?(g-(f||0)-(a||0))/g:null]})
+   .filter(([x,g,fs,as])=>(!q||x[0].includes(q)||x[1].toUpperCase().includes(q))&&(!m||(m==='af'?x[7]!==null:m==='maf'?Math.abs(as||0)>=.5:x[7]===null)));
+  if($('#as').value==='a')rs.sort((u,v)=>Math.abs(v[3]||0)-Math.abs(u[3]||0));
+  $('#acnt').textContent=rs.length.toLocaleString()+' variables'+(rs.length>lim?` (showing ${lim.toLocaleString()})`:'');
+  $('#atb').innerHTML=rs.slice(0,lim).map(([x,g,fs,as,os])=>`<tr class="cl" data-v="${esc(x[0])}"><td><a class="v">${esc(x[0])}</a></td><td class="small">${esc(x[1]).slice(0,60)}</td><td class="n ${cls(g)}">${fmt(g)}</td><td class="n">${sh(fs)}</td><td class="n"><b>${sh(as)}</b></td><td class="n mut">${os!=null&&Math.abs(os)>=.005?sh(os):''}</td><td>${x[2]?vlink(x[2])+(x[3]?` <span class="small ${cls(x[3][0])}">(${fmt(x[3][0])} in ${esc(x[3][1])})</span>`:' <span class="small mut">(unchanged)</span>'):(x[7]?'<span class="mut small">residual (no '+esc(M.af_suffix)+' series)</span>':'')}</td></tr>`).join('');
+  $('#amore').innerHTML=rs.length>lim?`<button class="btn" id="am2">Show all ${rs.length.toLocaleString()}</button>`:'';if(rs.length>lim)$('#am2').onclick=()=>{lim=rs.length;r()}};
+ ['aq','am','as','amode','asl'].forEach(id=>$('#'+id).addEventListener('input',()=>{if(id!=='asl')lim=500;r()}));r()})();
+
+// ---------- equations A vs B
+(function(){const E=D.eqdiff;if(!E||!E.length)return;const c={changed:0,only_a:0,only_b:0};E.forEach(e=>c[e[1]]++);
+ const L={changed:'changed',only_a:'only in A (B sets it directly)',only_b:'only in B (A sets it directly)'};
+ $('#t-eqs').innerHTML=`<div class="kpis"><div class="kpi"><span class="mut small">equations changed</span><b>${c.changed}</b></div><div class="kpi"><span class="mut small">only in A</span><b>${c.only_a}</b></div><div class="kpi"><span class="mut small">only in B</span><b>${c.only_b}</b></div></div>
+ <div class="hint">Variables whose equation is not the same in the two scenarios. Differences are highlighted. Spacing, upper/lower case and error-term options like [ar(1)=…] are ignored when comparing. Click a name for its full breakdown, where the switch appears as one effect.</div>
+ <div class="ctl"><select id="eqf"><option value="">All</option><option value="changed">Changed</option><option value="only_a">Only in A</option><option value="only_b">Only in B</option></select><input type="text" id="eqq" placeholder="Search"></div><div id="eqlist"></div>`;
+ const r=()=>{const f=$('#eqf').value,q=$('#eqq').value.trim().toUpperCase();$('#eqlist').innerHTML=E.filter(e=>(!f||e[1]===f)&&(!q||e[0].includes(q)||e[5].toUpperCase().includes(q))).slice(0,500).map(e=>`<div class="card"><b>${vlink(e[0])}</b> <span class="badge">${L[e[1]]}</span> ${e[4]!=null?`<span class="small ${cls(e[4])}">gap at end ${pct(e[4])}</span>`:'<span class="small mut">no difference in its values</span>'} <span class="small mut">${esc(e[5])}</span>${eqPair(e)}</div>`).join('')};
+ $('#eqf').addEventListener('input',r);$('#eqq').addEventListener('input',r);r()})();
+
+// ---------- importance
+(function(){const I=D.imp;if(!I)return;
+ const lab=id=>id.startsWith('AF:')?afText(id.slice(3)):id,lk=id=>id.startsWith('AF:')?afLink(id.slice(3)):vlink(id);
+ $('#t-imp').innerHTML=`<div class="hint">Which shocks matter most? Each <b>shock</b> is a changed exogenous variable (no equation, or set by the modeller) or a changed add-factor. Each one is switched from A to B <i>on its own</i>, everything it feeds is traced through the equations, and for each of the ${I.n_targets.toLocaleString()} variables that moved we measure the share of its gap the shock explains (whole window: Σ effect·gap / Σ gap²). For each variable, the shares of all shocks add up to about 100%. <b>Importance</b> = the average of those shares across variables.</div>
+ <div class="ctl"><label class="small mut">Weight variables <select id="iw"><option value="4">by concept (each concept counts once, so 50 state copies don't dominate)</option><option value="3">all equally</option>${I.shocks.some(r=>r[5]!=null)?'<option value="5">key variables only (Summary tab)</option>':''}</select></label><select id="it"><option value="">All shock types</option><option>exogenous</option><option>add-factor</option><option>equation changed</option><option>set by modeller</option></select><input type="text" id="iq" placeholder="Search"></div>
+ ${Object.keys(I.geo||{}).length>1?`<div class="ctl"><label class="small mut">Variables to explain <select id="ig"><option value="">All geographies (${I.n_targets.toLocaleString()} variables)</option>${Object.entries(I.geo).sort((a,b)=>a[0]<b[0]?-1:1).map(([g,o])=>`<option value="${esc(g)}">${esc(g)} only (${o.n.toLocaleString()} variables)</option>`).join('')}</select></label><span class="small mut" id="ign"></span></div>`:''}
+ <div id="ichart"></div><div class="tw"><table><thead><tr><th>#</th><th>Shock</th><th>Type</th><th>Description</th><th class="n">Importance</th><th class="n" title="Number of variables where this shock explains at least 10% of the gap">Explains ≥10% of</th><th class="n">≥50% of</th><th class="n">Variables it feeds</th><th>Explains most of</th></tr></thead><tbody id="itb"></tbody></table></div>
+ <h2>Look up a variable</h2><div class="ctl"><input type="text" id="iv" placeholder="Variable, e.g. FGDP$_ICAN"><button class="btn" id="ivgo">Show its main shocks</button></div><div id="ivout"></div>`;
+ const r=()=>{let c=+$('#iw').value;const ty=$('#it').value,q=$('#iq').value.trim().toUpperCase(),g=$('#ig')?$('#ig').value:'';
+  let base=I.shocks;
+  if(g){const G=I.geo[g],meta={};I.shocks.forEach(x=>meta[x[0]]=x);
+   // geography rows: [id, w_all, w_concept, n10, n50, top]  ->  same layout as the full table
+   base=G.rows.map(z=>{const m=meta[z[0]]||[z[0],z[0].startsWith('AF:')?'add-factor':'exogenous','',null,null,null,0,0,0,[]];return [z[0],m[1],m[2],z[1],z[2],null,z[3],z[4],m[8],z[5]]});
+   if(c===5)c=4;$('#ign').textContent=`Importance = average share of the gaps of ${G.n.toLocaleString()} ${g} variables. National and other-country shocks count if they move ${g}.`}else if($('#ign'))$('#ign').textContent='';
+  const rs=base.filter(x=>(!ty||x[1]===ty)&&(!q||x[0].includes(q)||x[2].toUpperCase().includes(q))).slice().sort((a,b)=>Math.abs(b[c]||0)-Math.abs(a[c]||0));
+  const top=rs.slice(0,20),mx=Math.max(1e-9,...top.map(x=>Math.abs(x[c]||0)));
+  $('#ichart').innerHTML=`<table class="bars">${top.map(x=>`<tr><td style="width:30%">${lk(x[0])}</td><td style="width:50%">${bar(x[c]||0,mx)}</td><td class="n"><b>${x[c]==null?'–':(100*x[c]).toFixed(1)+'%'}</b></td></tr>`).join('')}</table>`;
+  $('#itb').innerHTML=rs.slice(0,1000).map((x,i)=>`<tr><td class="mut">${i+1}</td><td>${lk(x[0])}</td><td class="small">${esc(x[1])}</td><td class="small">${esc(x[2]).slice(0,50)}</td><td class="n"><b>${x[c]==null?'–':(100*x[c]).toFixed(1)+'%'}</b></td><td class="n">${x[6].toLocaleString()}</td><td class="n">${x[7].toLocaleString()}</td><td class="n mut">${x[8].toLocaleString()}</td><td class="small">${x[9].slice(0,3).map(t=>vlink(t[0])+' '+Math.round(100*t[1])+'%').join(', ')}</td></tr>`).join('')};
+ ['iw','it','iq','ig'].forEach(id=>{const e=$('#'+id);if(e)e.addEventListener('input',r)});r();
+ const lv=()=>{const v=$('#iv').value.trim().toUpperCase(),l=I.by_var[v];
+  $('#ivout').innerHTML=!l?`<div class="card">${esc(v)}: no shares (it did not move, has no evaluable equation, or is itself a shock). ${sugg(v)}</div>`:`<div class="hint">Share of ${esc(v)}'s gap (whole window) explained by each shock on its own:</div><table class="bars">${l.map(t=>`<tr><td style="width:40%">${lk(t[0])}</td><td style="width:40%">${bar(t[1],Math.max(...l.map(z=>Math.abs(z[1]))))}</td><td class="n"><b>${Math.round(100*t[1])}%</b></td></tr>`).join('')}</table>`};
+ $('#ivgo').onclick=lv;$('#iv').addEventListener('keydown',e=>{if(e.key==='Enter')lv()});
+})();
+
+// ---------- layers
+(function(){const Y=D.layers;if(!Y)return;
+ const N=D.nodes.length,AREA=Y.area?new Set(Y.area):null,AL=Y.label||'';
+ const val=(i,a)=>a?Y.da[i]:Y.d[i];
+ const chain=(n,a)=>{const nx=a?Y.nxa:Y.nx,out=[n];while(out.length<80){const v=nx[out[out.length-1]];if(!v||out.includes(v))break;out.push(v)}return out};
+ const lpOf=n=>{const i=NI[n];return i==null?1:Y.lp[i]};
+ const gapOf=n=>{const r=ROW[n];return r?r[7]:null};
+ const inA=n=>AREA&&AREA.has(n);
+ const chainHTML=(n,a)=>chain(n,a).map((v,k)=>`${k?'<span class="arrow">→</span>':''}<span class="step">${vlink(v)}${lpOf(v)>1?` <span class="badge" title="part of a loop of ${lpOf(v)} variables; the loop counts as one layer">loop ${lpOf(v)}</span>`:''}${inA(v)?' <span class="badge bE">area</span>':''}</span>`).join('');
+ let h=`<div class="hint"><b>Layers</b> = the longest chain of equations from a variable downstream: 0 = no equation uses it; 3 = it feeds a variable that feeds a variable that feeds a variable. A loop (e.g. GDP → income → consumption → GDP) counts as <b>one</b> layer, since inside a loop the chain never ends. Lags count as links. This is the model's structure, not the size of an effect.${M.target_exog?` With <code>--target-exog</code> only the equations of ${esc(AL)} count as links: variables outside it are exogenous, so links among them are ignored.`:Y.pruned?` Counted on the full model before <code>--target</code> dropped variables.`:''}</div>`;
+ h+=`<div class="ctl">${AREA?`<label>Measure <select id="lm"><option value="0">longest chain, anywhere</option><option value="1">longest chain ending in ${esc(AL)}</option></select></label>`:''} <input type="text" id="lq" placeholder="filter names, e.g. _ICAN or FGDP"> <label><input type="checkbox" id="lc"> changed only</label></div>
+ <div id="lh"></div><div id="lch"></div><div class="tw"><table><thead><tr><th>Variable</th><th>Type</th><th class="n">Layers</th>${AREA?`<th class="n">Into ${esc(AL)}</th>`:''}<th class="n">Used directly by</th><th class="n">Gap at end</th><th>Longest chain</th></tr></thead><tbody id="lt"></tbody></table></div><div id="lmore"></div>`;
+ if(AREA){h+=`<h2>Inputs into ${esc(AL)}</h2><div id="lin"></div>`;if(Y.out)h+=`<h2>What ${esc(AL)} feeds outside</h2><div id="lout"></div>`}
+ h+=`<h2>Maps of the model</h2><div class="hint" id="mhint"></div>
+ <div class="ctl"><label>Maps by <select id="mby"><option value="story">what drives a result (initial forces → result)</option><option value="fold">all variables, unfold step by step</option><option value="route">main chain, zoomable</option><option value="grp">groups joined by key variables</option><option value="spc">main chains — model structure</option><option value="flow">main chains — this scenario's gap</option><option value="lay">longest chain (layers)</option></select></label>
+ <span id="mcc"> &nbsp; Map 1: chain 1 to <input type="number" id="c1" value="1" min="1" style="width:52px"> &nbsp; Map 2: to <input type="number" id="c2" value="4" min="2" style="width:52px"> &nbsp; Map 3: to <input type="number" id="c3" value="12" min="3" style="width:52px"></span>
+ <span id="mcs"> &nbsp; result <input type="text" id="sy" list="sdl" style="width:170px" placeholder="variable"><datalist id="sdl"></datalist> <button class="btn" id="sgo">explain</button> &nbsp; shares <select id="sper"><option value="all">whole window</option><option value="end">end of window</option></select> &nbsp; hide links under <input type="number" id="sthr" value="5" min="0.5" max="50" step="0.5" style="width:56px">% &nbsp; initial forces drawn <input type="number" id="sn" value="6" min="1" max="15" style="width:48px"></span>
+ <span id="mcf"> &nbsp; <button class="btn" id="ffold">fold all</button> <button class="btn" id="fone">unfold one more level</button> <label><input type="checkbox" id="flev"> also show every level as its own plot below</label></span>
+ <span id="mcr"> &nbsp; <label>link weights <select id="rw"><option value="flow">this scenario's gap</option><option value="spc">model structure</option></select></label></span>
+ <span id="mcg"> &nbsp; isolated = joined through ≤ <input type="number" id="gk" value="2" min="1" style="width:52px"> key variables &nbsp; <label><input type="checkbox" id="gonly"> only isolated groups</label></span>
+ <span id="mcl"> &nbsp; Map 1: layers ≥ <input type="number" id="t1" min="2" style="width:60px"> &nbsp; Map 2: layers ≥ <input type="number" id="t2" min="1" style="width:60px"> &nbsp; Map 3: the rest (≥ 1) &nbsp; <label><input type="checkbox" id="mlink" checked> only variables linked to the map above</label></span>
+ &nbsp; <label>max boxes per map <input type="number" id="mn" value="200" min="20" max="3000" step="50" style="width:80px"></label></div>
+ ${[1,2,3].map(k=>`<h3 id="mh${k}"></h3><div class="ctl"><span id="mf${k}"></span> <span class="zb"><button class="btn" data-lz${k}="in">+</button><button class="btn" data-lz${k}="out">−</button><button class="btn" data-lz${k}="reset">reset</button></span></div><div id="mnote${k}" class="hint"></div><div id="lmap${k}"></div><div id="mch${k}" class="small" style="margin:6px 0 14px"></div>`).join('')}`;
+ $('#t-lay').innerHTML=h;
+ let LIM=300;
+ const meas=()=>AREA&&$('#lm')&&$('#lm').value==='1';
+ function hist(a){const c={};let none=0;for(let i=0;i<N;i++){const v=val(i,a);if(v==null){none++;continue}c[v]=(c[v]||0)+1}
+  const ks=Object.keys(c).map(Number).sort((x,y)=>x-y),mx=Math.max(1,...Object.values(c));
+  return `<div class="card"><b>How many variables reach each number of layers</b>${a?` (chains ending in ${esc(AL)})`:''}<table class="bars">${ks.map(k=>`<tr class="cl" data-lk="${k}"><td class="n">${k}</td><td style="width:70%"><div class="bar" style="width:${Math.max(1,100*c[k]/mx)}%;background:var(--a)"></div></td><td class="n">${c[k].toLocaleString()}</td></tr>`).join('')}</table>${a&&none?`<div class="hint">${none.toLocaleString()} variables cannot reach ${esc(AL)}.</div>`:''}<div class="hint">Click a row to list those variables.</div></div>`}
+ let only=null;
+ function table(){const a=meas(),q=$('#lq').value.trim().toUpperCase(),ch=$('#lc').checked;
+  let ids=[];for(let i=0;i<N;i++){const v=val(i,a);if(v==null)continue;const n=D.nodes[i];if(q&&!n.includes(q))continue;if(ch&&!ROW[n])continue;if(only!=null&&v!==only)continue;ids.push(i)}
+  ids.sort((x,y)=>val(y,a)-val(x,a)||CH[y].length-CH[x].length||(D.nodes[x]<D.nodes[y]?-1:1));
+  $('#lt').innerHTML=ids.slice(0,LIM).map(i=>{const n=D.nodes[i],c=chain(n,a),g=gapOf(n),r=ROW[n];return `<tr class="cl" data-lr="${esc(n)}"><td>${vlink(n)}</td><td>${badge(r?r[9]:(M.has_eqs&&D.par[i].length?'E':'X'),n)}</td><td class="n"><b>${Y.d[i]}</b></td>${AREA?`<td class="n">${Y.da[i]==null?'–':Y.da[i]}</td>`:''}<td class="n">${CH[i].length}</td><td class="n ${cls(g)}">${g==null?'–':pct(g)}</td><td class="small">${c.slice(1,5).map(esc).join(' → ')}${c.length>5?' → …':''}</td></tr>`}).join('');
+  $('#lmore').innerHTML=`<div class="hint">${only!=null?`Only variables with ${only} layers. <a href="#" id="lall">show all</a>. `:''}Showing ${Math.min(LIM,ids.length).toLocaleString()} of ${ids.length.toLocaleString()}${ids.length>LIM?` <button class="btn" id="lmb">show 500 more</button>`:''}. Click a row for its full chain.</div>`;
+  const b=$('#lmb');if(b)b.onclick=()=>{LIM+=500;table()};const al=$('#lall');if(al)al.onclick=e=>{e.preventDefault();only=null;table()}}
+ function refresh(){$('#lh').innerHTML=hist(meas());$('#lch').innerHTML='';table()}
+ $('#t-lay').addEventListener('click',e=>{if(e.target.closest('a'))return;const r=e.target.closest('[data-lr]');if(r){const n=r.dataset.lr,a=meas(),i=NI[n];
+   $('#lch').innerHTML=`<div class="card"><b>${esc(n)}</b>: ${val(i,a)} layers${a?` into ${esc(AL)}`:''}. Longest chain:<div style="margin-top:6px">${chainHTML(n,a)}</div>${!a&&AREA&&Y.da[i]!=null&&Y.da[i]!==Y.d[i]?`<div class="hint" style="margin-top:6px">Longest chain ending in ${esc(AL)} (${Y.da[i]} layers): ${chainHTML(n,true)}</div>`:''}</div>`;$('#lch').scrollIntoView({block:'nearest'});return}
+  const k=e.target.closest('[data-lk]');if(k){only=+k.dataset.lk;LIM=300;table()}});
+ ['#lq','#lc'].forEach(s=>$(s).addEventListener('input',()=>{LIM=300;table()}));if($('#lm'))$('#lm').addEventListener('input',()=>{only=null;LIM=300;refresh();FOC[1]=FOC[2]=null;drawAll()});
+ refresh();
+ // inputs into the area: variables outside it that its equations use directly
+ if(AREA){const feeds={};Y.area.forEach(t=>{const i=NI[t];if(i==null)return;D.par[i].forEach(p=>{const pn=D.nodes[p];if(!AREA.has(pn))(feeds[pn]=feeds[pn]||[]).push(t)})});
+  const ks=Object.keys(feeds).sort((x,y)=>feeds[y].length-feeds[x].length||(x<y?-1:1)),fed=new Set(Object.values(feeds).flat());
+  $('#lin').innerHTML=`<div class="hint"><b>${ks.length.toLocaleString()}</b> variables outside ${esc(AL)} are used directly in its equations; ${fed.size.toLocaleString()} of its ${Y.area.length.toLocaleString()} variables use at least one. Everything else outside reaches ${esc(AL)} only through these.</div>
+  <div class="tw"><table><thead><tr><th>Input</th><th>Type</th><th class="n">Gap at end</th><th class="n">${esc(AL)} variables using it</th><th>Which</th></tr></thead><tbody>${ks.map(p=>{const r=ROW[p],g=gapOf(p),ts=feeds[p].sort();return `<tr><td>${vlink(p)}</td><td>${badge(r?r[9]:(D.par[NI[p]].length?'E':'X'),p)}</td><td class="n ${cls(g)}">${g==null?'unchanged':pct(g)}</td><td class="n">${ts.length}</td><td class="small">${ts.slice(0,12).map(vlink).join(', ')}${ts.length>12?` … and ${ts.length-12} more`:''}</td></tr>`}).join('')}</tbody></table></div>`}
+ if(AREA&&Y.out){const O=Y.out,usedBy=new Set(O.flatMap(o=>o[1]));
+  $('#lout').innerHTML=`<div class="hint"><b>${O.length.toLocaleString()}</b> variables outside ${esc(AL)} use it directly in their equations; ${usedBy.size.toLocaleString()} of its ${Y.area.length.toLocaleString()} variables are used outside. One step only: what those variables feed in turn is not traced.${Y.pruned?' Variables dropped by <code>--target</code> are listed without details.':''}${M.target_exog?` With <code>--target-exog</code> these do not feed back into ${esc(AL)}.`:''}</div>
+  ${O.length?`<div class="tw"><table><thead><tr><th>Variable outside</th><th class="n">Gap at end</th><th class="n">${esc(AL)} variables it uses</th><th>Which</th></tr></thead><tbody>${O.map(([o,ts,g])=>`<tr><td>${NI[o]!=null?vlink(o):esc(o)}</td><td class="n ${cls(g)}">${g==null?'–':Math.abs(g)<1e-9?'unchanged':pct(g)}</td><td class="n">${ts.length}</td><td class="small">${ts.slice(0,12).map(vlink).join(', ')}${ts.length>12?` … and ${ts.length-12} more`:''}</td></tr>`).join('')}</tbody></table></div>`:''}`}
+ // layer maps in three tiers
+ const LVS={1:{},2:{},3:{}},FOC={1:null,2:null};
+ const mxL=Math.max(1,Y.max);$('#t1').value=mxL>=6?5:Math.max(2,Math.ceil(mxL*0.6));$('#t2').value=+$('#t1').value>=5?3:Math.max(1,+$('#t1').value-1);
+ const col=g=>{if(g==null)return'var(--card)';const t=Math.min(1,Math.abs(g)/3);return g<0?`rgba(217,45,32,${.12+.55*t})`:`rgba(15,157,88,${.12+.55*t})`};
+ const rank=a=>(x,y)=>val(y,a)-val(x,a)||Math.abs(gapOf(D.nodes[y])||0)-Math.abs(gapOf(D.nodes[x])||0)||CH[y].length-CH[x].length;
+ const RC=new Map();function reach(start){if(RC.has(start))return RC.get(start);const seen=new Set(),q=[start];while(q.length){const u=q.pop();for(const v of CH[u])if(!seen.has(v)){seen.add(v);q.push(v)}}RC.set(start,seen);return seen}
+ function draw(k,ids,ghosts,a,note,opt){const el=$('#lmap'+k);$('#mnote'+k).textContent=note;if(!ids.length){el.innerHTML='';return}
+  const sel=new Set(ids),gs=new Set(ghosts),all=new Set([...ids,...ghosts]);
+  const lay=opt&&opt.col?opt.col:(i=>gs.has(i)?Infinity:val(i,a)),cols=new Map();[...ghosts,...ids].forEach(i=>{const L=lay(i);if(!cols.has(L))cols.set(L,[]);cols.get(L).push(i)});
+  const ks=[...cols.keys()].sort((x,y)=>y-x),pos={};ks.forEach(L=>cols.get(L).forEach((i,r)=>pos[i]=r));
+  const inS=i=>D.par[i].filter(p=>all.has(p));
+  for(let sw=0;sw<3;sw++)ks.forEach((L,j)=>{if(!j)return;const c=cols.get(L);c.sort((x,y)=>{const m=z=>{const ps=inS(z);return ps.length?ps.reduce((s,p)=>s+pos[p],0)/ps.length:1e9};return m(x)-m(y)});c.forEach((i,r)=>pos[i]=r)});
+  const BW=150,BH=26,GX=90,SX=14,GY=8,R=Math.max(12,Math.min(40,Math.ceil(Math.sqrt(all.size)*1.6)));
+  const nsub={},x0={};let xc=10;ks.forEach(L=>{nsub[L]=Math.max(1,Math.ceil(cols.get(L).length/R));x0[L]=xc;xc+=nsub[L]*(BW+SX)-SX+GX});
+  const rows=L=>Math.ceil(cols.get(L).length/nsub[L]),mr=Math.max(...ks.map(rows)),W=xc-GX+20,H=mr*(BH+GY)+20;
+  const P={};ks.forEach(L=>{const c=cols.get(L),rk=rows(L),off=(H-rk*(BH+GY))/2+6;c.forEach((i,r)=>P[i]={x:x0[L]+Math.floor(r/rk)*(BW+SX),y:off+(r%rk)*(BH+GY)})});
+  const EL=opt&&opt.edges?opt.edges:ids.flatMap(v=>inS(v).map(u=>[u,v]));let ed='';EL.forEach(([u,v])=>{const A=P[u],B=P[v];if(!A||!B)return;let d;
+   if(A.x<B.x){const x1=A.x+BW,y1=A.y+BH/2,x2=B.x,y2=B.y+BH/2,m=(x1+x2)/2;d=`M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`}
+   else{const x1=A.x+BW,y1=A.y+BH/2,x2=B.x+BW,y2=B.y+BH/2,bx=Math.max(x1,x2)+30;d=`M${x1},${y1} C${bx},${y1} ${bx},${y2} ${x2},${y2}`}
+   ed+=`<path d="${d}" fill="none" stroke="var(--mut)" stroke-opacity=".35" stroke-width="${opt&&opt.edges?1.6:1}" marker-end="url(#la${k})" data-e="${u},${v}"${gs.has(u)&&!(opt&&opt.edges)?' stroke-dasharray="4 3"':''}/>`});
+  const foc=FOC[k];let nd='';[...all].forEach(i=>{const n=D.nodes[i],p=P[i],g=gapOf(n),gh=gs.has(i),f=foc===i;
+   nd+=`<g class="ln" data-n="${esc(n)}" data-i="${i}" style="cursor:pointer"><title>${esc(n)}: ${Y.d[i]} layers${opt&&opt.tip?opt.tip(i):''}${AREA&&Y.da[i]!=null?`, ${Y.da[i]} into ${AL}`:''}${g!=null?`, gap ${pct(g)}`:', unchanged'}${Y.lp[i]>1?`, in a loop of ${Y.lp[i]}`:''}${gh?` (from Map ${k-1})`:''}</title><rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="5" fill="var(--bg,#fff)"/><rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="5" fill="${col(g)}" fill-opacity="${gh?.45:1}" stroke="${f?'var(--b)':inA(n)?'var(--a)':'var(--mut)'}" stroke-opacity="${f||inA(n)?1:.4}" stroke-width="${f?3:inA(n)?2:1}"${gh?' stroke-dasharray="4 3"':''}/><text x="${p.x+6}" y="${p.y+17}" font-size="11" fill="var(--fg)">${esc(n.length>22?n.slice(0,21)+'…':n)}</text></g>`});
+  const hd=ks.map(L=>`<text x="${x0[L]}" y="12" font-size="11" fill="var(--mut)">${opt&&opt.hdr?opt.hdr(L,cols.get(L).length):L===Infinity?`from Map ${k-1} (${cols.get(L).length})`:`${L} layer${L===1?'':'s'} (${cols.get(L).length})`}</text>`).join('');
+  const S=LVS[k];S.full=[0,-6,W,H+20];S.v=S.full.slice();
+  el.innerHTML=`<svg id="lsvg${k}" viewBox="${S.v.join(' ')}" style="width:${Math.min(($('#t-lay').clientWidth||1100),Math.round(W*1.15))}px;max-width:100%;height:${Math.round(Math.min(680,Math.max(120,Math.min(($('#t-lay').clientWidth||1100),W*1.15)*(H+20)/W)))}px;border:1px solid var(--line);border-radius:10px;cursor:grab;touch-action:none"><defs><marker id="la${k}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--mut)"/></marker></defs>${hd}${ed}${nd}</svg>`;
+  const sv=$('#lsvg'+k);panZoom(sv,S,'[data-lz'+k+']','lz'+k);
+  sv.addEventListener('mouseover',e=>{const g=e.target.closest('.ln');if(!g)return;const i=g.dataset.i;sv.querySelectorAll('path[data-e]').forEach(pth=>{const [u,v]=pth.dataset.e.split(',');const on=u===i||v===i;pth.setAttribute('stroke',on?'var(--a)':'var(--mut)');pth.setAttribute('stroke-opacity',on?'.9':'.35');pth.setAttribute('stroke-width',on?'2':'1')})});
+  sv.addEventListener('click',e=>{const g=e.target.closest('.ln');if(!g||k===3||gs.has(+g.dataset.i)||$('#mby').value!=='lay')return;const i=+g.dataset.i;FOC[k]=FOC[k]===i?null:i;if(k===1)FOC[2]=null;drawMaps()});
+  sv.addEventListener('dblclick',e=>{const g=e.target.closest('.ln');if(g)show(g.dataset.n)})}
+ // main chains: main path analysis (search path count) or this scenario's gap flow, key-route extension
+ const CID=Y.cid||D.nodes.map((_,i)=>i),CHC={};
+ let NF=null;function chainsFor(mode,K){const key=mode+':'+K;if(CHC[key])return CHC[key];
+  const E=[];for(let v=0;v<N;v++)for(const u of D.par[v])if(CID[u]!==CID[v])E.push([u,v]);
+  const nc=Math.max(0,...CID)+1;let sc,tot=0,lm,lp;
+  if(mode==='spc'){const inC=Array.from({length:nc},()=>new Set()),outC=Array.from({length:nc},()=>new Set());
+   E.forEach(([u,v])=>{inC[CID[v]].add(CID[u]);outC[CID[u]].add(CID[v])});
+   const lse=a=>{if(!a.length)return 0;let m=-Infinity;for(const x of a)if(x>m)m=x;let t=0;for(const x of a)t+=Math.exp(x-m);return m+Math.log(t)};
+   lm=new Float64Array(nc);lp=new Float64Array(nc);
+   for(let c=0;c<nc;c++){const a=[];inC[c].forEach(q=>a.push(lm[q]));lm[c]=lse(a)}
+   for(let c=nc-1;c>=0;c--){const a=[];outC[c].forEach(q=>a.push(lp[q]));lp[c]=lse(a)}
+   const sinks=[];for(let c=0;c<nc;c++)if(!outC[c].size&&inC[c].size)sinks.push(lm[c]);tot=lse(sinks);
+   sc=E.map(([u,v])=>lm[CID[u]]+lp[CID[v]])}
+  else{// gap flow: s(u->v) = |share of v's gap from u|, scaled so v's shares sum to at most 1;
+   // Nf(v) = 1 + sum_w s(v->w) Nf(w) = share-weighted number of changed variables whose gap comes through v
+   const sh=new Map(),kids=new Map();for(const k in D.esh){const L=D.esh[k],tot=Math.max(1,L.reduce((t,z)=>t+Math.abs(z[1]||0),0));
+    L.forEach(([u,x])=>{const v=+k,w=Math.abs(x||0)/tot;if(w<=0)return;sh.set(u+','+v,w);if(!kids.has(u))kids.set(u,[]);kids.get(u).push([v,w])})}
+   NF=new Float64Array(N).fill(1);const byC=new Map();for(let i=0;i<N;i++){if(!byC.has(CID[i]))byC.set(CID[i],[]);byC.get(CID[i]).push(i)}
+   [...byC.keys()].sort((x,y)=>y-x).forEach(c=>{const mem=byC.get(c);for(let it=0;it<(mem.length>1?40:1);it++)mem.forEach(u=>{let t=1;for(const [v,w] of kids.get(u)||[])t+=w*NF[v];NF[u]=Math.min(t,1e12)})});
+   sc=E.map(([u,v])=>{const w=sh.get(u+','+v);return w==null||!ROW[D.nodes[v]]?-Infinity:w*NF[v]})}
+  const ok=i=>sc[i]>-Infinity&&(mode==='spc'||sc[i]>1e-9),inE=new Map(),outE=new Map();
+  E.forEach((e,i)=>{if(!ok(i))return;const a=CID[e[0]],b=CID[e[1]];if(!outE.has(a))outE.set(a,[]);outE.get(a).push(i);if(!inE.has(b))inE.set(b,[]);inE.get(b).push(i)});
+  const order=E.map((_,i)=>i).filter(ok).sort((x,y)=>sc[y]-sc[x]),used=new Set(),out=[];
+  const seedTail=new Set();
+  for(const i0 of order){if(out.length>=K)break;if(used.has(i0)||seedTail.has(E[i0][0]))continue;seedTail.add(E[i0][0]);
+   const path=[i0],seen=new Set([CID[E[i0][0]],CID[E[i0][1]]]);
+   for(let c=CID[E[i0][0]],g=0;g<300;g++){let b=-1;for(const j of inE.get(c)||[])if(!seen.has(CID[E[j][0]])&&(b<0||sc[j]>sc[b]))b=j;if(b<0)break;path.unshift(b);c=CID[E[b][0]];seen.add(c)}
+   for(let c=CID[E[i0][1]],g=0;g<300;g++){let b=-1;for(const j of outE.get(c)||[])if(!seen.has(CID[E[j][1]])&&(b<0||sc[j]>sc[b]))b=j;if(b<0)break;path.push(b);c=CID[E[b][1]];seen.add(c)}
+   path.forEach(j=>used.add(j));const nodes=[];path.forEach(j=>{const [u,v]=E[j];if(nodes[nodes.length-1]!==u)nodes.push(u);nodes.push(v)});
+   const [u0,v0]=E[i0];
+   out.push({nodes,seed:[u0,v0],score:sc[i0],
+    label:mode==='spc'?`${(100*Math.exp(sc[i0]-tot)).toPrecision(2)}% of all input-to-end chains run through ${D.nodes[u0]} → ${D.nodes[v0]}`
+     :`${D.nodes[u0]} → ${D.nodes[v0]} carries the gaps of about ${sc[i0]<10?sc[i0].toFixed(1):Math.round(sc[i0]).toLocaleString()} changed variables (share-weighted); ${D.nodes[u0]} explains ${Math.round(100*Math.abs((D.esh[v0]||[]).find(z=>z[0]===u0)?.[1]||0))}% of ${D.nodes[v0]}'s gap`})}
+  CHC[key]=out;return out}
+ function drawChains(mode){const cap=Math.max(20,+$('#mn').value||200);
+  const c1=Math.max(1,+$('#c1').value||1),c2=Math.max(c1+1,+$('#c2').value||4),c3=Math.max(c2+1,+$('#c3').value||12);
+  const CH_=chainsFor(mode,c3),rng=[null,[0,c1],[c1,c2],[c2,c3]],shownN=new Set();
+  for(const k of [1,2,3]){const [lo,hi]=rng[k],cs=CH_.slice(lo,hi);
+   $('#mh'+k).textContent=`Map ${k} — ${k===1?(c1===1?'main chain':`main chains 1–${c1}`):`chains ${lo+1}–${hi}`}`;$('#mf'+k).innerHTML='';
+   if(!cs.length){draw(k,[],[],false,k===1?(mode==='flow'?'No variable with an equation changed between the scenarios.':'No chains found.'):'No more chains.');$('#mch'+k).innerHTML='';continue}
+   const nodes=new Set(),ed=new Map();cs.forEach(c=>{c.nodes.forEach(i=>nodes.add(i));for(let t=1;t<c.nodes.length;t++)ed.set(c.nodes[t-1]+','+c.nodes[t],[c.nodes[t-1],c.nodes[t]])});
+   let ids=[...nodes].filter(i=>!shownN.has(i)),gh=[...nodes].filter(i=>shownN.has(i));
+   if(ids.length+gh.length>cap){ids=ids.slice(0,Math.max(1,cap-gh.length))}
+   const keep=new Set([...ids,...gh]),EL=[...ed.values()].filter(([u,v])=>keep.has(u)&&keep.has(v));
+   const col=new Map();keep.forEach(i=>col.set(i,0));for(let it=0;it<keep.size;it++){let ch=false;EL.forEach(([u,v])=>{if(col.get(v)<col.get(u)+1&&col.get(u)+1<keep.size){col.set(v,col.get(u)+1);ch=true}});if(!ch)break}
+   draw(k,ids,gh,false,`${cs.length} chain${cs.length>1?'s':''}, ${ids.length} variable${ids.length===1?'':'s'}${gh.length?` (+${gh.length} dashed: already in a map above)`:''}.`,
+    {col:i=>-col.get(i),edges:EL,hdr:(L,n)=>`step ${1-L}`,tip:i=>''});
+   $('#mch'+k).innerHTML=cs.map((c,j)=>`<div style="margin:3px 0"><b>Chain ${lo+j+1}</b>: ${c.nodes.map(i=>vlink(D.nodes[i])).join(' → ')} <span class="hint">— ${esc(c.label)}</span></div>`).join('');
+   nodes.forEach(i=>shownN.add(i))}}
+ // ---------- what drives a result: initial forces -> channels -> result
+ let SY=null;const SHIST=[];const SCAP=26;
+ let SW={},AFS={},SWM=null;
+ // shares of each variable's gap from its inputs: at the window end, in one period, or over the whole window (weighted by the gap)
+ function setSW(m){if(m===SWM)return;SWM=m;SW={};AFS={};
+  if(m==='end'||!D.eshp||!Object.keys(D.eshp).length){for(const k in (D.esh||{}))SW[+k]=D.esh[k];for(const k in (D.afsh||{}))if(D.afsh[k]!=null)AFS[+k]=D.afsh[k];return}
+  if(m==='all'&&D.eshw&&Object.keys(D.eshw).length){for(const k in D.eshw)SW[+k]=D.eshw[k];for(const k in (D.afshw||{}))if(Math.abs(D.afshw[k])>1e-9)AFS[+k]=D.afshw[k];return}
+  const wt=k=>{const g=D.pg[D.nodes[+k]]||[];return g.map(v=>v==null?0:v*v)};
+  const agg=(arr,w)=>{if(m!=='all'){const v=arr[+m];return v==null?null:v/1000}let a=0,b=0;arr.forEach((v,i)=>{if(v!=null&&w[i]){a+=v/1000*w[i];b+=w[i]}});return b?a/b:null};
+  for(const k in D.eshp){const w=wt(k),l=[];D.eshp[k].forEach(([p,arr])=>{const v=agg(arr,w);if(v!=null)l.push([p,v])});if(l.length)SW[+k]=l}
+  for(const k in (D.afshp||{})){const v=agg(D.afshp[k],wt(k));if(v!=null&&Math.abs(v)>1e-9)AFS[+k]=v}}
+ setSW((D.eshp&&Object.keys(D.eshp).length)?'all':'end');
+ function storyDefault(){const cand=[];for(const k in SW){const i=+k,n=D.nodes[i];if(AREA&&!AREA.has(n))continue;const g=gapOf(n);if(g==null)continue;cand.push([i,Math.abs(g)])}
+  if(!cand.length)return null;cand.sort((a,b)=>b[1]-a[1]);let best=cand[0][0],bs=-1;
+  for(const [i] of cand.slice(0,150)){const seen=new Set([i]),q=[i];while(q.length&&seen.size<4000){const y=q.pop();for(const [k] of (SW[y]||[]))if(!seen.has(k)){seen.add(k);q.push(k)}}if(seen.size>bs){bs=seen.size;best=i}}
+  return best}
+ function storyCompute(Yi){const U=[Yi],seen=new Set([Yi]),rev=new Map();
+  for(let h=0;h<U.length&&U.length<80000;h++){const y=U[h];for(const [k,s] of (SW[y]||[])){if(s==null||!isFinite(s))continue;if(!rev.has(k))rev.set(k,[]);rev.get(k).push([y,s]);if(!seen.has(k)){seen.add(k);U.push(k)}}}
+  // order: a variable is done once everything it feeds (towards the result) is done; loops left over go last
+  const pend=new Map();U.forEach(k=>pend.set(k,(rev.get(k)||[]).length));const ord=[],did=new Set([Yi]),q=[Yi];
+  while(q.length){const y=q.shift();ord.push(y);for(const [k] of (SW[y]||[])){if(did.has(k)||!pend.has(k))continue;pend.set(k,pend.get(k)-1);if(pend.get(k)<=0){did.add(k);q.push(k)}}}
+  U.forEach(k=>{if(!did.has(k))ord.push(k)});
+  const tau=new Map();U.forEach(k=>tau.set(k,0));tau.set(Yi,1);let conv=true;
+  for(let it=0;it<300;it++){let mx=0;for(const k of ord){let t=k===Yi?1:0;for(const [y,s] of (rev.get(k)||[]))t+=s*tau.get(y);t=Math.max(-50,Math.min(50,t));mx=Math.max(mx,Math.abs(t-tau.get(k)));tau.set(k,t)}if(mx<1e-6)break;if(it===299)conv=false}
+  const roots=[];U.forEach(k=>{if(!SW[k]&&k!==Yi)roots.push({id:'v'+k,i:k,t:tau.get(k),af:false})});
+  U.forEach(y=>{if(AFS[y]!=null){const t=AFS[y]*tau.get(y);if(Math.abs(t)>1e-9)roots.push({id:'a'+y,i:y,t,af:true})}});
+  roots.sort((a,b)=>Math.abs(b.t)-Math.abs(a.t));
+  return {Y:Yi,U,rev,tau,roots,conv}}
+ // widest path from a variable to the result: the route whose weakest link carries the most
+ function storyWidest(S,src){if(src===S.Y)return [src];const best=new Map([[src,Infinity]]),prev=new Map(),done=new Set(),H=[[Infinity,src]];
+  const push=x=>{H.push(x);let i=H.length-1;while(i>0){const p=(i-1)>>1;if(H[p][0]>=H[i][0])break;[H[p],H[i]]=[H[i],H[p]];i=p}};
+  const pop=()=>{const t=H[0],l=H.pop();if(H.length){H[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<H.length&&H[a][0]>H[m][0])m=a;if(b<H.length&&H[b][0]>H[m][0])m=b;if(m===i)break;[H[m],H[i]]=[H[i],H[m]];i=m}}return t};
+  while(H.length){const [w,u]=pop();if(done.has(u))continue;done.add(u);if(u===S.Y)break;
+   for(const [y,s] of (S.rev.get(u)||[])){const f=Math.min(w,Math.abs(s*S.tau.get(y)));if(f>(best.get(y)||0)){best.set(y,f);prev.set(y,u);push([f,y])}}}
+  if(!done.has(S.Y))return null;const p=[S.Y];while(p[0]!==src){p.unshift(prev.get(p[0]))}return p}
+ function storyPick(S,thr,nR){let roots=S.roots.filter(r=>Math.abs(r.t)>=thr).slice(0,nR);if(!roots.length)roots=S.roots.slice(0,1);
+  const keep=new Set([S.Y]),routes=[];
+  for(const r of roots){const p=storyWidest(S,r.i);if(!p)continue;let mn=Infinity;for(let j=0;j+1<p.length;j++){const s=(SW[p[j+1]]||[]).find(e=>e[0]===p[j]);mn=Math.min(mn,Math.abs(s[1]*S.tau.get(p[j+1])))}
+   if(r.af)mn=Math.min(mn,Math.abs(r.t));routes.push({r,p,min:mn===Infinity?Math.abs(r.t):mn});p.forEach(x=>keep.add(x))}
+  const chans=[...S.tau.entries()].filter(([k,t])=>k!==S.Y&&SW[k]&&Math.abs(t)>=thr).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+  for(const [k] of chans){if(keep.size>=SCAP)break;if(keep.has(k))continue;const p=storyWidest(S,k);if(!p)continue;const add=p.filter(x=>!keep.has(x));if(keep.size+add.length<=SCAP)add.forEach(x=>keep.add(x))}
+  const onRoute=new Set();routes.forEach(R=>{for(let j=0;j+1<R.p.length;j++)onRoute.add(R.p[j]+'>'+R.p[j+1])});
+  const E=[];keep.forEach(k=>{for(const [y,s] of (S.rev.get(k)||[])){if(!keep.has(y))continue;const f=s*S.tau.get(y);if(onRoute.has(k+'>'+y)||Math.abs(f)>=thr/2)E.push({u:'v'+k,v:'v'+y,f,route:onRoute.has(k+'>'+y)})}});
+  const ids=[...keep].map(k=>'v'+k);roots.filter(r=>r.af).forEach(r=>{ids.push(r.id);E.push({u:r.id,v:'v'+r.i,f:r.t,route:true})});
+  return {ids,E,roots,routes}}
+ function drawStory(){showSlots(1);const box=$('#lmap1');setSW($('#sper').value);
+  if(SY==null)SY=storyDefault();
+  if(SY==null){$('#mh1').textContent='What drives a result';$('#mnote1').textContent='No variable with an evaluable equation changed between the scenarios, so there is nothing to trace.';box.innerHTML='';$('#mch1').innerHTML='';$('#mf1').innerHTML='';return}
+  const Yn=D.nodes[SY],thr=Math.max(0.001,(+$('#sthr').value||5)/100),nR=Math.max(1,+$('#sn').value||6);$('#sy').value=Yn;
+  $('#mf1').innerHTML=SHIST.length?`<a href="#" id="sback">← back to ${esc(D.nodes[SHIST[SHIST.length-1]])}</a>`:'';
+  const S=storyCompute(SY),P=storyPick(S,thr,nR),g=gapOf(Yn),dsc=desc(Yn);
+  $('#mh1').textContent='What drives '+Yn;
+  const nm=r=>r.af?`add-factor on ${esc(D.nodes[r.i])}`:`<b>${esc(D.nodes[r.i])}</b>${desc(D.nodes[r.i])?` <span class="mut">(${esc(desc(D.nodes[r.i]).slice(0,50))})</span>`:''}`;
+  const pc=v=>(v<0?'−':'')+Math.abs(Math.round(100*v))+'%';
+  const shown=P.roots.reduce((a,r)=>a+r.t,0),all=S.roots.reduce((a,r)=>a+r.t,0);
+  let h=`<div class="card" style="line-height:1.6"><b>${esc(Yn)}</b>${dsc?' — '+esc(dsc):''}: ${g==null?'no gap':`<b class="${cls(g)}">${pct(g)}</b> in B vs A at the end of the window`}. Shares below are ${SWM==='all'?'over the whole window (each period weighted by the size of the gap)':SWM==='end'?'at the end of the window':'in '+esc(D.per[D.wsi+(+SWM)])}.<br>`;
+  if(!S.roots.length)h+=`Nothing upstream of it explains its gap: it moved through its own add-factor or its equation could not be split.`;
+  else{h+=`<b>Initial forces:</b> ${P.roots.map(r=>`${nm(r)} explains <b>${pc(r.t)}</b>`).join('; ')}`;
+   const rest=all-shown,n2=S.roots.length-P.roots.length;if(n2>0)h+=`; ${n2.toLocaleString()} smaller force${n2===1?'':'s'} together ${pc(rest)}`;
+   h+=`. Not traced to any force: ${pc(1-all)} (interaction between inputs, nonlinearity, or equations that could not be split).<br>`;
+   const R=P.routes[0];if(R)h+=`<b>Main route:</b> ${R.r.af?'add-factor on '+esc(D.nodes[R.r.i])+' → ':''}${R.p.map(i=>esc(D.nodes[i])).join(' → ')}. Its weakest link still carries ${pc(R.min)} of ${esc(Yn)}'s gap.<br>`;
+   const ch=[...S.tau.entries()].filter(([k])=>k!==SY&&SW[k]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,4);
+   if(ch.length)h+=`<b>Biggest channels</b> (share of the gap passing through them): ${ch.map(([k,t])=>`${esc(D.nodes[k])} ${pc(t)}`).join(', ')}.`}
+  if(!S.conv)h+=`<br><span class="mut">The loops here amplify more than they damp, so the shares inside them are rough.</span>`;
+  $('#mnote1').innerHTML=h+`</div>`;
+  // layout: initial forces in the left column, the result on the right, columns by the longest path to the result
+  const out=new Map();P.E.forEach(e=>{if(!out.has(e.u))out.set(e.u,[]);out.get(e.u).push(e)});
+  const YK='v'+SY,RS=new Set(P.roots.map(r=>r.af?r.id:'v'+r.i));
+  // walk forward from the initial forces, strongest links first; a link back to a box on the current walk closes a loop
+  const BK=new Set(),vis=new Set(),stk=new Set();
+  const dfs=u=>{vis.add(u);stk.add(u);for(const e of (out.get(u)||[]).slice().sort((a,b)=>Math.abs(b.f)-Math.abs(a.f))){if(stk.has(e.v)){BK.add(e);continue}if(!vis.has(e.v))dfs(e.v)}stk.delete(u)};
+  P.roots.slice().sort((a,b)=>Math.abs(b.t)-Math.abs(a.t)).forEach(r=>{const u=r.af?r.id:'v'+r.i;if(!vis.has(u))dfs(u)});P.ids.forEach(u=>{if(!vis.has(u))dfs(u)});
+  P.E.forEach(e=>{if(e.v!==YK&&RS.has(e.v))BK.add(e)});
+  const col=new Map(),indeg=new Map();P.ids.forEach(u=>indeg.set(u,0));P.E.forEach(e=>{if(!BK.has(e))indeg.set(e.v,indeg.get(e.v)+1)});
+  const qq=P.ids.filter(u=>!indeg.get(u));qq.forEach(u=>col.set(u,0));
+  while(qq.length){const u=qq.shift();for(const e of (out.get(u)||[])){if(BK.has(e))continue;col.set(e.v,Math.max(col.get(e.v)||0,col.get(u)+1));indeg.set(e.v,indeg.get(e.v)-1);if(!indeg.get(e.v))qq.push(e.v)}}
+  P.ids.forEach(u=>{if(!col.has(u))col.set(u,1);if(RS.has(u))col.set(u,0)});
+  const cmax=Math.max(1,...P.ids.filter(u=>u!==YK).map(u=>col.get(u)));col.set(YK,cmax+1);
+  const C=Math.max(...col.values())+1,cols=Array.from({length:C},()=>[]);P.ids.forEach(u=>cols[col.get(u)].push(u));
+  // long forward links get a waypoint in every column they cross, so they run through the gaps between boxes
+  const DUM=new Set();let nd_=0;const SEG=[];
+  P.E.forEach(e=>{const cu=col.get(e.u),cv=col.get(e.v);e.pts=[];if(cv>cu+1){let prev=e.u;for(let c=cu+1;c<cv;c++){const d='d'+(nd_++);DUM.add(d);col.set(d,c);cols[c].push(d);e.pts.push(d);SEG.push({u:prev,v:d,f:e.f});prev=d}SEG.push({u:prev,v:e.v,f:e.f})}else SEG.push({u:e.u,v:e.v,f:e.f})});
+  const tv=u=>u[0]==='a'?(P.roots.find(r=>r.id===u)||{t:0}).t:u[0]==='d'?0:S.tau.get(+u.slice(1));
+  cols.forEach(c=>c.sort((a,b)=>Math.abs(tv(b))-Math.abs(tv(a))));
+  const inE=new Map(),outS=new Map();SEG.forEach(e=>{if(!inE.has(e.v))inE.set(e.v,[]);inE.get(e.v).push(e);if(!outS.has(e.u))outS.set(e.u,[]);outS.get(e.u).push(e)});
+  const pos=new Map();const setPos=()=>cols.forEach(c=>c.forEach((u,j)=>pos.set(u,j)));setPos();
+  const bary=(u,es,side)=>{const l=(es||[]).filter(e=>side?col.get(e.u)<col.get(u):col.get(e.v)>col.get(u));if(!l.length)return pos.get(u);const w=l.reduce((a,e)=>a+Math.abs(e.f)+1e-6,0);return l.reduce((a,e)=>a+pos.get(side?e.u:e.v)*(Math.abs(e.f)+1e-6),0)/w};
+  for(let sw=0;sw<6;sw++){for(let c=1;c<C;c++){const b=new Map(cols[c].map(u=>[u,bary(u,inE.get(u),true)]));cols[c].sort((x,y)=>b.get(x)-b.get(y))}setPos();
+   for(let c=C-2;c>=0;c--){const b=new Map(cols[c].map(u=>[u,bary(u,outS.get(u),false)]));cols[c].sort((x,y)=>b.get(x)-b.get(y))}setPos()}
+  const BW=208,BH=54,GX=84,GY=16,DH=10,hOf=u=>DUM.has(u)?DH:BH;
+  const colH=c=>c.reduce((a,u)=>a+hOf(u)+GY,0)-GY,HH=Math.max(...cols.map(colH));
+  const XY=new Map();cols.forEach((c,ci)=>{let y=40+(HH-colH(c))/2;c.forEach(u=>{XY.set(u,{x:12+ci*(BW+GX),y});y+=hOf(u)+GY})});
+  const back=P.E.some(e=>col.get(e.v)<=col.get(e.u));
+  const Wd=12+C*(BW+GX)-GX+12,Hd=40+HH+30+(back?110:0);
+  const fm=Math.max(1e-9,...P.E.map(e=>Math.abs(e.f)));
+  const gapCol=g=>{if(g==null)return'var(--card)';const t=Math.min(1,Math.abs(g)/3);return g<0?`rgba(217,45,32,${.10+.45*t})`:`rgba(15,157,88,${.10+.45*t})`};
+  let hd='';[['initial forces',0],['channels',1],['result',C-1]].forEach(([t,c])=>{if(c<C&&!(c===1&&C<3))hd+=`<text x="${12+c*(BW+GX)}" y="20" font-size="11" font-weight="600" fill="var(--mut)" letter-spacing=".06em">${t.toUpperCase()}${c===1&&C>3?' →':''}</text>`});
+  let ed='',lb='';P.E.forEach(e=>{const a=XY.get(e.u),b=XY.get(e.v);if(!a||!b)return;const w=1.2+9*Math.abs(e.f)/fm,c=e.f>=0?'var(--a)':'#e8833a';
+   let d,mx,my;if(b.x>a.x){let x=a.x+BW,y=a.y+BH/2;d=`M${x},${y}`;const seg=(x2,y2)=>{const k=(x2-x)/2;d+=` C${x+k},${y} ${x2-k},${y2} ${x2},${y2}`;x=x2;y=y2};
+     e.pts.forEach((p,j)=>{const q=XY.get(p),yy=q.y+DH/2;seg(q.x,yy);if(j===0){mx=(a.x+BW+q.x)/2;my=(a.y+BH/2+yy)/2}d+=` L${q.x+BW},${yy}`;x=q.x+BW;y=yy});seg(b.x,b.y+BH/2);if(mx==null){mx=(a.x+BW+b.x)/2;my=(a.y+b.y+BH)/2}}
+   else{const x1=a.x+BW/2,y1=a.y+BH,x2=b.x+BW/2,y2=b.y+BH,dy=40+Math.abs(x1-x2)/6;d=`M${x1},${y1} C${x1},${y1+dy} ${x2},${y2+dy} ${x2},${y2}`;mx=(x1+x2)/2;my=Math.max(y1,y2)+dy*.75}
+   ed+=`<path d="${d}" fill="none" stroke="${c}" stroke-opacity="${e.route?.85:.45}" stroke-width="${w}"${b.x>a.x?'':' stroke-dasharray="6 4"'} marker-end="url(#sar)"><title>${esc(e.u[0]==='a'?'add-factor on '+D.nodes[+e.u.slice(1)]:D.nodes[+e.u.slice(1)])} → ${esc(D.nodes[+e.v.slice(1)])}: carries ${pc(e.f)} of ${esc(Yn)}'s gap</title></path>`;
+   if(b.x>a.x&&Math.abs(e.f)>=Math.max(2*thr,.08))lb+=`<text x="${mx}" y="${my-4}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${c}" stroke="var(--bg,#fff)" stroke-width="3" paint-order="stroke">${pc(e.f)}</text>`});
+  let nd='';P.ids.forEach(u=>{const p=XY.get(u),isAF=u[0]==='a',i=+u.slice(1),n=D.nodes[i],t=tv(u),gg=isAF?null:gapOf(n),isR=RS.has(u),isY=u===YK;
+   const drawn=P.E.filter(e=>e.v===u).reduce((a,e)=>a+e.f,0),hid=isR||isY?0:t-drawn;
+   const top=isY?'RESULT':isAF?'judgement · add-factor':isR?'initial force'+((M.exog||[]).includes(n)?' · set by modeller':''):'channel';
+   const name=isAF?'on '+n:n,sub=isY?(gg==null?'':pct(gg)+' vs A'):`${gg==null?(isAF?'':'unchanged'):pct(gg)}${gg==null&&isAF?'':' · '}${isR?'explains':'carries'} ${pc(t)}`;
+   nd+=`<g class="sn" data-sv="${isAF?'':i}" data-n="${esc(n)}" style="cursor:pointer"><title>${esc(n)}${desc(n)?' — '+esc(desc(n)):''}${isY?'':`\n${isR?'Explains':'Carries'} ${pc(t)} of ${Yn}'s gap.`}${hid&&Math.abs(hid)>=.01?`\nInputs too small to draw add ${pc(hid)}.`:''}\nClick: explain this variable instead. Double-click: details.</title>
+    <rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="8" fill="var(--bg,#fff)"/><rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="8" fill="${isAF?'var(--card)':gapCol(gg)}" stroke="${isY?'var(--fg)':isR?'#c4320a':'var(--line)'}" stroke-width="${isY?2.4:isR?1.8:1}"${isAF?' stroke-dasharray="5 3"':''}/>
+    ${isR?`<rect x="${p.x}" y="${p.y}" width="6" height="${BH}" rx="3" fill="#c4320a"/>`:''}
+    <text x="${p.x+12}" y="${p.y+14}" font-size="9.5" fill="var(--mut)" letter-spacing=".04em">${esc(top)}</text>
+    <text x="${p.x+12}" y="${p.y+31}" font-size="12.5" font-weight="600" fill="var(--fg)">${esc(name.length>24?name.slice(0,23)+'…':name)}</text>
+    <text x="${p.x+12}" y="${p.y+46}" font-size="11" fill="var(--fg)">${esc(sub)}</text></g>`});
+  box.innerHTML=`<div style="overflow:auto;max-height:80vh;border:1px solid var(--line);border-radius:8px"><svg id="ssvg" width="${Wd}" height="${Hd}" style="display:block;font-family:inherit"><defs><marker id="sar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--mut)"/></marker></defs>${hd}${ed}${nd}${lb}</svg></div>`;
+  const sv=$('#ssvg');sv.addEventListener('click',e=>{const g=e.target.closest('.sn');if(!g||g.dataset.sv===''||+g.dataset.sv===SY)return;clearTimeout(sv._t);sv._t=setTimeout(()=>{SHIST.push(SY);SY=+g.dataset.sv;drawStory()},260)});
+  sv.addEventListener('dblclick',e=>{const g=e.target.closest('.sn');if(g){clearTimeout(sv._t);show(g.dataset.n)}});
+  const b=$('#sback');if(b)b.onclick=ev=>{ev.preventDefault();SY=SHIST.pop();drawStory()};
+  // tables: every initial force, then the channels
+  const rt=new Map(P.routes.map(R=>[R.r.id,R]));
+  let tb=`<h3 style="margin:16px 0 4px">Initial forces behind ${esc(Yn)}</h3><div class="hint">Share of ${esc(Yn)}'s gap each one explains. Positive = pushes ${esc(Yn)} the way it moved; negative = holds it back.</div><div class="tw"><table><thead><tr><th>Force</th><th>Type</th><th class="n">Own gap</th><th style="width:28%">Share of ${esc(Yn)}'s gap</th><th>Route</th></tr></thead><tbody>`;
+  const mxr=Math.max(1e-9,...S.roots.slice(0,15).map(r=>Math.abs(r.t)));
+  S.roots.slice(0,15).forEach(r=>{const n=D.nodes[r.i],R=rt.get(r.id),gg=r.af?null:gapOf(n);tb+=`<tr><td>${r.af?'add-factor on ':''}${vlink(n)}<div class="small mut">${esc(desc(n).slice(0,70))}</div></td><td class="small">${r.af?'judgement':(M.exog||[]).includes(n)?'set by modeller':'no equation'}</td><td class="n ${cls(gg)}">${gg==null?'–':pct(gg)}</td><td><div class="bar" style="width:${Math.max(1,100*Math.abs(r.t)/mxr)}%;background:${r.t>=0?'var(--a)':'#e8833a'};display:inline-block;height:9px;vertical-align:middle"></div> <b>${pc(r.t)}</b></td><td class="small">${R?R.p.slice(1).map(i=>esc(D.nodes[i])).join(' → '):''}</td></tr>`});
+  tb+=`</tbody></table></div>${S.roots.length>15?`<div class="hint">${(S.roots.length-15).toLocaleString()} more, each smaller.</div>`:''}`;
+  const ch=[...S.tau.entries()].filter(([k])=>k!==SY&&SW[k]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,12);
+  if(ch.length)tb+=`<h3 style="margin:16px 0 4px">Channels: where ${esc(Yn)}'s gap passes through</h3><div class="tw"><table><thead><tr><th>Variable</th><th class="n">Own gap</th><th class="n">Carries</th><th>It feeds, towards ${esc(Yn)}</th></tr></thead><tbody>${ch.map(([k,t])=>{const n=D.nodes[k],nx=(S.rev.get(k)||[]).map(([y,s])=>[y,s*S.tau.get(y)]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,3);return `<tr class="cl" data-ssv="${k}"><td>${vlink(n)}<div class="small mut">${esc(desc(n).slice(0,70))}</div></td><td class="n ${cls(gapOf(n))}">${pct(gapOf(n))}</td><td class="n"><b>${pc(t)}</b></td><td class="small">${nx.map(([y,f])=>esc(D.nodes[y])+' '+pc(f)).join(', ')}</td></tr>`}).join('')}</tbody></table></div><div class="hint">Click a row to explain that variable instead. Inside a loop a variable can carry more than 100%, as the effect goes round more than once.</div>`;
+  $('#mch1').innerHTML=tb;$('#mch1').querySelectorAll('[data-ssv]').forEach(r=>r.addEventListener('click',e=>{if(e.target.closest('a'))return;SHIST.push(SY);SY=+r.dataset.ssv;drawStory();$('#mh1').scrollIntoView({behavior:'smooth'})}))}
+ const HINTS={story:`<b>What drives a result.</b> Pick a result (by default the most connected changed variable${AREA?' in '+esc(AL):''}). Each equation splits its variable's gap B − A at the end of the window into its inputs (switch one input from A to B, keep the rest at A: the same split as "Where the gap comes from"). Chaining those splits back from the result gives, for every variable upstream, the <b>share of the result's gap that passes through it</b> (a channel), and for every <b>initial force</b> (a variable with no equation, one set by the modeller, or a judgement add-factor) the share it explains. The map keeps only the forces and routes that matter: each force is joined to the result by its <b>widest route</b> (the one whose weakest link carries the most), and links under the threshold are hidden. Arrow width and labels = share of the result's gap the link carries; blue pushes the result the way it moved, orange holds it back; dashed = a link back round a loop. Exact for a linear model, approximate otherwise. <b>Click a box to explain that variable instead.</b>`,fold:`<b>All variables, unfold step by step.</b> One map of the whole model. It starts folded: each box is a group (by geography when the names have one, then by links; see "groups joined by key variables"). <b>Click a group to unfold it in place</b>: its sub-groups appear in the same map, linked to everything else, and you can keep unfolding down to single variables while other groups stay folded. Arrows are added up between whatever is shown (width = number of links), so links into a folded group point at its box. The coloured stripe shows which top-level group a box belongs to. Fold back with the ✕ on a group in the "Unfolded" list, or "fold all". "Unfold one more level" opens every folded group shown; tick "every level as its own plot" to see level 1, level 2, … of the whole model one below the other.`,route:`<b>Main chain, zoomable</b>, like directions on a map. At the top, the model's groups (by geography when the names have one, otherwise by links) and the main chain through them: it starts at the heaviest link between groups and extends along the heaviest links (until a link is under 5% of the first). <b>Click a step</b> to see the chain inside it: it starts where the links from the step before enter that group and ends where links leave for the next step, so the detail continues the same route. Inside, the chain is the <b>widest path</b>, the route whose weakest link is strongest. Keep clicking down to single variables. Link weights: <b>this scenario's gap</b> = s(u→v) × N(v), how many changed variables' gaps travel through the link; or <b>model structure</b> = search path count, how many input-to-end chains run through it. The path above the map goes back up.`,grp:`<b>Groups joined by key variables</b>, like zooming a map. The model is split into groups of variables that are densely linked inside and loosely linked to the rest (Louvain community detection on the equation links), and each group again, as many levels as needed, until every view has at most ${(Y.grp&&Y.grp.boxes)||40} boxes (<code>--map-boxes</code>). A group's <b>key variables</b> (🔑) are the fewest variables that every link between it and the rest of the model passes through: a minimum vertex cover of its boundary links (König's theorem). A group joined through one or two key variables is almost a separate model hanging off them. Each view shows the groups as boxes plus the key variables between them; arrow width = number of links. Groups that hang off exactly the same keys (e.g. 40 states joined through the same 4 national variables) are bundled. Click a box to zoom in; the path above the map takes you back. Nothing is hard-coded: groups come from the equations alone.`,spc:`<b>Main chains — model structure</b> (main path analysis, search path count). For each link u → v, SPC = N⁻(u) × N⁺(v): the number of distinct chains from any input (a variable with no equation) to u, times the number from v to any end variable. It counts how many input-to-end chains run through the link, so a hub that many chains pass through scores high, and a variable at the top of a single long chain does not. <b>Chain 1</b> starts from the link with the highest SPC and extends backward and forward along the highest-SPC links. <b>Chain 2</b> does the same from the best link not yet used whose starting variable has not started a chain before (so it is not chain 1 again for another state), and so on. Loops count as one step. Same for every scenario.`,
+  flow:`<b>Main chains — this scenario's gap</b>. Each link u → v is weighted by how many variables' gaps B − A travel through it: s(u→v) × N(v), where s(u→v) is the share of v's gap that comes from u, and N(v) = 1 + Σ s(v→w) × N(w) is the share-weighted number of changed variables whose gap comes through v (v itself included). It has no units, so rates and levels compare fairly. <b>Chain 1</b> starts from the heaviest link and extends backward along the input that explains most of each variable's gap (back to the shock) and forward along the heaviest links. <b>Chain 2</b> starts from the heaviest link not yet used whose starting variable has not started a chain before, and so on. This is where the difference between the scenarios actually travels. Only variables that changed take part.`,
+  lay:`<b>Longest chain (layers)</b>. <b>Map 1</b> is the core: variables whose longest chain has the most layers. <b>Map 2</b> shows the next tier that Map 1 feeds directly, <b>Map 3</b> the tier after that. Dashed boxes on the left are the variables from the map above that feed it. Click a box to narrow the next map to what that variable reaches.`};
+ // groups joined by key variables (Louvain groups, minimum vertex cover as key variables)
+ const GSEL={1:null,2:null},GBUN={1:[],2:[]};
+ function scc(ids,adj){let ix=0;const I=new Map(),low=new Map(),on=new Set(),st=[],comp=new Map();let nc=0;
+  function sc(v){I.set(v,ix);low.set(v,ix);ix++;st.push(v);on.add(v);for(const w of adj.get(v)||[]){if(!I.has(w)){sc(w);low.set(v,Math.min(low.get(v),low.get(w)))}else if(on.has(w))low.set(v,Math.min(low.get(v),I.get(w)))}
+   if(low.get(v)===I.get(v)){let w;do{w=st.pop();on.delete(w);comp.set(w,nc)}while(w!==v);nc++}}
+  ids.forEach(v=>{if(!I.has(v))sc(v)});return comp}
+ function layerCols(ids,edges){const adj=new Map();edges.forEach(([u,v])=>{if(!adj.has(u))adj.set(u,[]);adj.get(u).push(v)});
+  const comp=scc(ids,adj),col=new Map(),cc=new Map();const nc=Math.max(-1,...comp.values())+1;
+  const cin=Array.from({length:nc},()=>new Set());edges.forEach(([u,v])=>{const a=comp.get(u),b=comp.get(v);if(a!==b)cin[b].add(a)});
+  for(let c=nc-1;c>=0;c--){let m=0;cin[c].forEach(a=>{m=Math.max(m,(cc.get(a)??0)+1)});cc.set(c,m)}
+  // tarjan numbers components in reverse topological order: process from the last (upstream) to 0
+  const order=[...Array(nc).keys()].reverse();const L=new Map();order.forEach(c=>{let m=0;cin[c].forEach(a=>{m=Math.max(m,(L.get(a)??0)+1)});L.set(c,m)});
+  ids.forEach(v=>col.set(v,L.get(comp.get(v))||0));return col}
+ function drawGroupMap(k,groups,note,parentSet,bundle,onPick){const el=$('#lmap'+k),K=Math.max(1,+$('#gk').value||2),cap=Math.max(20,+$('#mn').value||200);
+  $('#mnote'+k).textContent=note;if(!groups.length){el.innerHTML='';return}
+  const kc=new Map();groups.forEach(g=>{if(g.k.length<=Math.max(K,12))g.k.forEach(i=>kc.set(i,(kc.get(i)||0)+1))});
+  const BOX=(Y.grp&&Y.grp.boxes)||40,keys=[...kc.keys()].sort((a,b)=>kc.get(b)-kc.get(a)||CH[b].length-CH[a].length).slice(0,Math.max(4,Math.min(cap,BOX-groups.length))),ks=new Set(keys);
+  const bk=new Map(),bOf=new Map(),BUN=[];if(bundle){groups.forEach((g,j)=>{if(!g.k.length||g.ch)return;const key=g.k.join(',');if(!bk.has(key))bk.set(key,[]);bk.get(key).push(j)});
+   bk.forEach(js=>{if(js.length>=3){const b=BUN.length;BUN.push(js);js.forEach(j=>bOf.set(j,b))}})}
+  const disp=new Map();groups.forEach((g,j)=>g.m.forEach(i=>{if(!ks.has(i))disp.set(i,bOf.has(j)?'b'+bOf.get(j):'g'+j)}));keys.forEach(i=>disp.set(i,'v'+i));GBUN[k]=BUN;
+  const ids=[...new Set(disp.values())],cnt=new Map();
+  disp.forEach((dv,v)=>{for(const u of D.par[v]){const du=disp.get(u);if(du==null||du===dv)continue;const key=du+'|'+dv;cnt.set(key,(cnt.get(key)||0)+1)}});
+  const edges=[...cnt.keys()].map(x=>x.split('|'));const col=layerCols(ids,edges);
+  const cols=new Map();ids.forEach(d=>{const c=col.get(d);if(!cols.has(c))cols.set(c,[]);cols.get(c).push(d)});
+  const cks=[...cols.keys()].sort((a,b)=>a-b),pos=new Map();cks.forEach(c=>cols.get(c).forEach((d,r)=>pos.set(d,r)));
+  const pin=new Map();edges.forEach(([u,v])=>{if(!pin.has(v))pin.set(v,[]);pin.get(v).push(u)});
+  for(let sw=0;sw<3;sw++)cks.forEach((c,j)=>{if(!j)return;const a=cols.get(c);a.sort((x,y)=>{const m=z=>{const ps=pin.get(z)||[];return ps.length?ps.reduce((s,p)=>s+pos.get(p),0)/ps.length:1e9};return m(x)-m(y)});a.forEach((d,r)=>pos.set(d,r))});
+  const BW=170,BH=26,GH=42,GX=80,SX=14,GY=10,R=Math.max(10,Math.min(30,Math.ceil(Math.sqrt(ids.length)*1.4)));
+  const hOf=d=>d[0]==='v'?BH:GH;const nsub=new Map(),x0=new Map();let xc=10;cks.forEach(c=>{nsub.set(c,Math.max(1,Math.ceil(cols.get(c).length/R)));x0.set(c,xc);xc+=nsub.get(c)*(BW+SX)-SX+GX});
+  const P=new Map();let H=0;cks.forEach(c=>{const a=cols.get(c),rk=Math.ceil(a.length/nsub.get(c));let y=[...Array(nsub.get(c))].map(()=>24);a.forEach((d,r)=>{const sc_=Math.floor(r/rk);P.set(d,{x:x0.get(c)+sc_*(BW+SX),y:y[sc_]});y[sc_]+=hOf(d)+GY;H=Math.max(H,y[sc_])})});
+  const W=xc-GX+20;
+  const gapCol=g=>{if(g==null)return'var(--card)';const t=Math.min(1,Math.abs(g)/3);return g<0?`rgba(217,45,32,${.12+.55*t})`:`rgba(15,157,88,${.12+.55*t})`};
+  let ed='';edges.forEach(([u,v])=>{const A=P.get(u),B=P.get(v);if(!A||!B)return;const c=cnt.get(u+'|'+v),x1=A.x+BW,y1=A.y+hOf(u)/2,x2=B.x,y2=B.y+hOf(v)/2;let d;
+   if(x1<x2){const m=(x1+x2)/2;d=`M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`}else{const bx=Math.max(x1,B.x+BW)+30;d=`M${x1},${y1} C${bx},${y1} ${bx},${y2} ${B.x+BW},${y2}`}
+   ed+=`<path d="${d}" fill="none" stroke="var(--mut)" stroke-opacity=".45" stroke-width="${Math.min(5,1+Math.log2(c))}" marker-end="url(#lg${k})"><title>${c} link${c>1?'s':''}</title></path>`});
+  let nd='';ids.forEach(d=>{const p=P.get(d);if(d[0]==='b'){const b=+d.slice(1),js=BUN[b],gs_=js.map(j=>groups[j]),nk=gs_[0].k.length,iso=nk<=K,nv=gs_.reduce((t,g)=>t+g.m.length,0),sel=GSEL[k]==='b'+b,ch=gs_.reduce((t,g)=>t+g.m.filter(i=>ROW[D.nodes[i]]).length,0);
+    nd+=`<g class="gb" data-s="b${b}" style="cursor:pointer"><title>${js.length} groups that hang off the same ${nk} key variable${nk===1?'':'s'} (${gs_[0].k.map(i=>D.nodes[i]).join(', ')}): ${gs_.map(g=>g.lab).join(', ')}. ${nv} variables. Click to list them.</title><rect x="${p.x}" y="${p.y}" width="${BW}" height="${GH}" rx="9" fill="var(--card)" stroke="${sel?'var(--b)':iso?'var(--a)':'var(--mut)'}" stroke-width="${sel?3:iso?2.2:1.2}" stroke-opacity="${sel||iso?1:.6}"/><rect x="${p.x+4}" y="${p.y+4}" width="${BW}" height="${GH}" rx="9" fill="none" stroke="var(--mut)" stroke-opacity=".35"/><text x="${p.x+8}" y="${p.y+16}" font-size="11.5" font-weight="600" fill="var(--fg)">${js.length} similar groups · ${nv}</text><text x="${p.x+8}" y="${p.y+32}" font-size="10.5" fill="var(--mut)">${(()=>{const t=`via ${nk} key${nk===1?'':'s'} · `,e=gs_.map(g=>g.lab.replace(/^around /,'')).join(', ');return esc(t+(e.length>28-t.length?e.slice(0,27-t.length)+'…':e))})()}</text></g>`}
+   else if(d[0]==='g'){const j=+d.slice(1),g=groups[j],iso=g.k.length<=K,ch=g.m.filter(i=>ROW[D.nodes[i]]).length,sel=GSEL[k]==='g'+j;
+    nd+=`<g class="gb" data-s="g${j}" style="cursor:pointer"><title>${esc(g.lab)}: ${g.m.length} variables (${ch} changed), joined to the rest through ${g.k.length} key variable${g.k.length===1?'':'s'}: ${g.k.slice(0,12).map(i=>D.nodes[i]).join(', ')}${g.k.length>12?', …':''}. Click to open.</title><rect x="${p.x}" y="${p.y}" width="${BW}" height="${GH}" rx="9" fill="var(--card)" stroke="${sel?'var(--b)':iso?'var(--a)':'var(--mut)'}" stroke-width="${sel?3:iso?2.2:1}" stroke-opacity="${sel||iso?1:.5}"/><text x="${p.x+8}" y="${p.y+16}" font-size="11.5" font-weight="600" fill="var(--fg)">${esc((g.lab.length>20?g.lab.slice(0,19)+'…':g.lab))} · ${g.m.length}</text><text x="${p.x+8}" y="${p.y+32}" font-size="10.5" fill="var(--mut)">${ch} changed · via ${g.k.length} key${g.k.length===1?'':'s'}${g.ch?' · ▸':''}</text></g>`}
+   else{const i=+d.slice(1),n=D.nodes[i],g=gapOf(n),out=parentSet&&!parentSet.has(i);
+    nd+=`<g class="ln" data-n="${esc(n)}" style="cursor:pointer"><title>${esc(n)}: key variable for ${kc.get(i)} group${kc.get(i)>1?'s':''}${g!=null?`, gap ${pct(g)}`:', unchanged'}${out?' (outside this group)':''}. Double-click for details.</title><rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="5" fill="var(--bg,#fff)"/><rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="5" fill="${gapCol(g)}" stroke="var(--fg)" stroke-opacity=".55" stroke-width="1.4"${out?' stroke-dasharray="4 3"':''}/><text x="${p.x+6}" y="${p.y+17}" font-size="11" font-weight="600" fill="var(--fg)">🔑 ${esc(n.length>21?n.slice(0,20)+'…':n)}</text></g>`}});
+  const S=LVS[k];S.full=[0,0,W,H+10];S.v=S.full.slice();const cw=$('#t-lay').clientWidth||1100,w=Math.min(cw,Math.round(W*1.1));
+  el.innerHTML=`<svg id="lsvg${k}" viewBox="${S.v.join(' ')}" style="width:${w}px;max-width:100%;height:${Math.round(Math.min(700,Math.max(140,w*(H+10)/W)))}px;border:1px solid var(--line);border-radius:10px;cursor:grab;touch-action:none"><defs><marker id="lg${k}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--mut)"/></marker></defs>${ed}${nd}</svg>`;
+  const sv=$('#lsvg'+k);panZoom(sv,S,'[data-lz'+k+']','lz'+k);
+  sv.addEventListener('click',e=>{const b=e.target.closest('.gb');if(!b)return;const j=b.dataset.s;if(onPick){onPick(j,GBUN[k]);return}GSEL[k]=GSEL[k]===j?null:j;if(k===1)GSEL[2]=null;drawAll()});
+  sv.addEventListener('dblclick',e=>{const g=e.target.closest('.ln');if(g)show(g.dataset.n)})}
+ function drawInside(k,mem,keys,title){const cap=Math.max(20,+$('#mn').value||200),ms=new Set(mem),ksS=new Set(keys);
+  let ids=mem.slice().sort((a,b)=>(ksS.has(b)-ksS.has(a))||Math.abs(gapOf(D.nodes[b])||0)-Math.abs(gapOf(D.nodes[a])||0)).slice(0,Math.min(cap,(Y.grp&&Y.grp.boxes)||cap));const is=new Set(ids);
+  const out=new Map();ids.forEach(v=>{D.par[v].forEach(u=>{if(!ms.has(u))out.set(u,'in')});CH[v].forEach(w=>{if(!ms.has(w)&&!out.has(w))out.set(w,'out')})});
+  const gh=[...out.keys()].sort((a,b)=>(ksS.has(b)-ksS.has(a))||CH[b].length-CH[a].length).slice(0,Math.max(6,((Y.grp&&Y.grp.boxes)||40)-ids.length)),gs=new Set(gh),all=new Set([...ids,...gh]);
+  const EL=[];all.forEach(v=>D.par[v].forEach(u=>{if(all.has(u)&&(is.has(u)||is.has(v)))EL.push([u,v])}));
+  const col=layerCols([...is],EL.filter(([u,v])=>is.has(u)&&is.has(v)));const mx=Math.max(0,...col.values());
+  draw(k,ids,gh,false,`${title}: ${mem.length} variables${mem.length>ids.length?`, showing ${ids.length}`:''}. Dashed boxes are outside variables linked to it (key variables first).`,
+   {col:i=>gs.has(i)?(out.get(i)==='in'?1:-(mx+1)):-col.get(i),edges:EL,hdr:(L,n)=>L===1?'outside, feeding in':L===-(mx+1)?'outside, fed by it':`step ${1-L}`,tip:i=>ksS.has(i)?' — key variable':''})}
+ let GPATH=[];   // zoom path: list of {lab, ch|m, k}
+ function showSlots(n){[1,2,3].forEach(k=>{const on=k<=n;['#mh'+k,'#mnote'+k,'#lmap'+k,'#mch'+k].forEach(x=>{const e=$(x);if(e)e.style.display=on?'':'none'});const c=$('#mf'+k);if(c&&c.parentElement)c.parentElement.style.display=on?'':'none'})}
+ function drawGroups(){const T=Y.grp?(Y.grp.tree||[]):[],K=Math.max(1,+$('#gk').value||2),only=$('#gonly').checked,BOX=(Y.grp&&Y.grp.boxes)||40;
+  showSlots(1);$('#mch1').innerHTML='';
+  const root=(T.length===1&&!T[0].ch)?Object.assign({},T[0],{lab:'Whole model'}):{lab:'Whole model',ch:T,k:[]},path=[root,...GPATH],cur=path[path.length-1];
+  $('#mf1').innerHTML=path.map((p,x)=>x===path.length-1?`<b>${esc(p.lab)}</b>`:`<a href="#" data-gp="${x}">${esc(p.lab)}</a>`).join(' › ');
+  $('#mh1').textContent=path.length===1?'Map of the model':`Inside ${cur.lab}`;
+  const iso=g=>g.k.length&&g.k.length<=K;
+  if(cur.ch){let gs=cur.ch;if(only&&path.length===1)gs=gs.filter(iso);
+   const nm=cur.m?cur.m.length:gs.reduce((t,g)=>t+g.m.length,0);
+   drawGroupMap(1,gs,`${nm.toLocaleString()} variables in ${gs.length} group${gs.length===1?'':'s'}${path.length>1?`, joined to the rest of the model through ${cur.k.length} key variable${cur.k.length===1?'':'s'}`:''}. ${gs.filter(iso).length} of these groups are joined through ${K} key variable${K>1?'s':''} or fewer (thick border). Groups hanging off exactly the same keys are bundled. Click a box to zoom in (▸ = has more levels); use the path above to go back. At most ${BOX} boxes per view.`,
+    cur.m?new Set(cur.m):null,true,(sel,bun)=>{if(sel[0]==='b'){const js=bun[+sel.slice(1)]||[],gg=js.map(j=>gs[j]);GPATH.push({lab:`${gg.length} similar groups`,ch:gg,m:gg.flatMap(g=>g.m),k:gg[0].k})}else GPATH.push(gs[+sel.slice(1)]);drawAll()})}
+  else drawInside(1,cur.m,cur.k,cur.lab)}
+ $('#t-lay').addEventListener('click',e=>{const a=e.target.closest('[data-gp]');if(a){e.preventDefault();GPATH=GPATH.slice(0,+a.dataset.gp);drawAll()}});
+ $('#t-lay').addEventListener('click',e=>{const c=e.target.closest('[data-gx]');if(c){const k=+c.dataset.gx;GSEL[k]=null;if(k===1)GSEL[2]=null;drawAll()}});
+ // ---- main chain, zoomable: a route through the groups; click a step to see the route inside it
+ let RPATH=[];const RW={};
+ function linkWeights(mode){if(RW[mode])return RW[mode];const E=[];
+  if(mode==='spc'){const nc=Math.max(0,...CID)+1,inC=Array.from({length:nc},()=>new Set()),outC=Array.from({length:nc},()=>new Set());
+   for(let v=0;v<N;v++)for(const u of D.par[v])if(CID[u]!==CID[v]){inC[CID[v]].add(CID[u]);outC[CID[u]].add(CID[v])}
+   const lse=a=>{if(!a.length)return 0;let m=-Infinity;for(const x of a)if(x>m)m=x;let t=0;for(const x of a)t+=Math.exp(x-m);return m+Math.log(t)};
+   const lm=new Float64Array(nc),lp=new Float64Array(nc);for(let c=0;c<nc;c++){const a=[];inC[c].forEach(q=>a.push(lm[q]));lm[c]=lse(a)}
+   for(let c=nc-1;c>=0;c--){const a=[];outC[c].forEach(q=>a.push(lp[q]));lp[c]=lse(a)}
+   let mx=-Infinity;const raw=[];for(let v=0;v<N;v++)for(const u of D.par[v])if(u!==v){const x=lm[CID[u]]+lp[CID[v]];raw.push([u,v,x]);if(x>mx)mx=x}
+   raw.forEach(([u,v,x])=>E.push([u,v,Math.exp(x-mx)]))}
+  else{chainsFor('flow',1);const sh=new Map();for(const k in D.esh){const L=D.esh[k],tot=Math.max(1,L.reduce((t,z)=>t+Math.abs(z[1]||0),0));L.forEach(([u,x])=>{const w=Math.abs(x||0)/tot;if(w>0)sh.set(u*N+ +k,w)})}
+   for(let v=0;v<N;v++)for(const u of D.par[v]){const w=sh.get(u*N+v);if(w&&ROW[D.nodes[v]])E.push([u,v,w*NF[v]])}}
+  const out=new Map(),inn=new Map();E.forEach(([u,v,w])=>{if(!out.has(u))out.set(u,[]);out.get(u).push([v,w]);if(!inn.has(v))inn.set(v,[]);inn.get(v).push([u,w])});
+  return RW[mode]={E,out,inn}}
+ function routeIn(cont,prev,next,mode){   // children of cont, chain of child indices
+  const W=linkWeights(mode),kids=cont.ch?cont.ch:cont.m.map(i=>({m:[i],v:i,lab:D.nodes[i]})),own=new Map();kids.forEach((c,x)=>c.m.forEach(i=>own.set(i,x)));
+  const K=kids.length,agg=Array.from({length:K},()=>new Map()),ent=new Float64Array(K),ext=new Float64Array(K),inOut=new Float64Array(K),outOut=new Float64Array(K),inIn=new Float64Array(K),outIn=new Float64Array(K);
+  own.forEach((x,u)=>{for(const [v,w] of W.out.get(u)||[]){const y=own.get(v);if(y!=null){if(y!==x){agg[x].set(y,(agg[x].get(y)||0)+w);outIn[x]+=w;inIn[y]+=w}}else{outOut[x]+=w;if(next&&next.has(v))ext[x]+=w}}
+   for(const [q,w] of W.inn.get(u)||[]){if(own.has(q))continue;inOut[x]+=w;if(prev&&prev.has(q))ent[x]+=w}});
+  if(K===1)return {kids,chain:[0],agg};
+  let starts,ends;
+  if(prev){starts=[...Array(K).keys()].filter(x=>ent[x]>0)}
+  if(!starts||!starts.length){starts=[...Array(K).keys()].filter(x=>inOut[x]>0);if(!starts.length)starts=[...Array(K).keys()].filter(x=>inIn[x]===0)}
+  if(next){ends=[...Array(K).keys()].filter(x=>ext[x]>0)}
+  if(!ends||!ends.length){ends=[...Array(K).keys()].filter(x=>outOut[x]>0);if(!ends.length)ends=[...Array(K).keys()].filter(x=>outIn[x]===0)}
+  if(!prev&&!next){   // top of the route: key route from the heaviest link, extended both ways
+   let best=null;agg.forEach((m,x)=>m.forEach((w,y)=>{if(!best||w>best[2])best=[x,y,w]}));if(!best)return {kids,chain:[0],agg};
+   const ch=[best[0],best[1]],seen=new Set(ch),thr=best[2]*0.05;
+   for(;;){const h=ch[0];let b=null;agg.forEach((m,x)=>{const w=m.get(h);if(w&&!seen.has(x)&&w>=thr&&(!b||w>b[1]))b=[x,w]});if(!b)break;ch.unshift(b[0]);seen.add(b[0])}
+   for(;;){const t=ch[ch.length-1];let b=null;agg[t].forEach((w,y)=>{if(!seen.has(y)&&w>=thr&&(!b||w>b[1]))b=[y,w]});if(!b)break;ch.push(b[0]);seen.add(b[0])}
+   return {kids,chain:ch,agg}}
+  const grow=(ch,seen,thr,fwd)=>{for(;;){const e=fwd?ch[ch.length-1]:ch[0];let b=null;
+    if(fwd)agg[e].forEach((w,y)=>{if(!seen.has(y)&&w>=thr&&(!b||w>b[1]))b=[y,w]});else agg.forEach((m,x)=>{const w=m.get(e);if(w&&!seen.has(x)&&w>=thr&&(!b||w>b[1]))b=[x,w]});
+    if(!b)return ch;fwd?ch.push(b[0]):ch.unshift(b[0]);seen.add(b[0])}};
+  if(prev&&!next){   // last step of the route: enter from the step before, then follow the heaviest links
+   const s0=starts.reduce((a,x)=>ent[x]>ent[a]?x:a,starts[0]);const mx=Math.max(ent[s0],...[...agg[s0].values()],0);
+   return {kids,chain:grow([s0],new Set([s0]),mx*0.05,true),agg}}
+  if(next&&!prev){   // first step: follow the heaviest links back from where it leaves for the next step
+   const e0=ends.reduce((a,x)=>ext[x]>ext[a]?x:a,ends[0]);let mx=ext[e0];agg.forEach(m=>{const w=m.get(e0);if(w>mx)mx=w});
+   return {kids,chain:grow([e0],new Set([e0]),mx*0.05,false),agg}}
+  // widest path from starts to ends: the route whose weakest link is strongest
+  const wid=new Float64Array(K).fill(-1),pred=new Int32Array(K).fill(-1),done=new Uint8Array(K);
+  starts.forEach(x=>wid[x]=prev?ent[x]:Infinity);
+  for(let it=0;it<K;it++){let u=-1;for(let x=0;x<K;x++)if(!done[x]&&wid[x]>=0&&(u<0||wid[x]>wid[u]))u=x;if(u<0)break;done[u]=1;
+   agg[u].forEach((w,y)=>{const c=Math.min(wid[u],w);if(c>wid[y]){wid[y]=c;pred[y]=u}})}
+  let t=-1,tv=-1;ends.forEach(x=>{if(wid[x]<0)return;const v=next?Math.min(wid[x],ext[x]):wid[x];if(v>tv){tv=v;t=x}});
+  if(t<0){t=starts.reduce((a,x)=>(ent[x]+inOut[x])>(ent[a]+inOut[a])?x:a,starts[0]??0)}
+  const ch=[];for(let x=t,g=0;x>=0&&g<K;x=pred[x],g++)ch.unshift(x);
+  return {kids,chain:ch,agg}}
+ function drawRoute(){const mode=$('#rw').value,T=Y.grp?(Y.grp.tree||[]):[];showSlots(1);$('#mch1').innerHTML='';
+  const root=(T.length===1&&!T[0].ch)?Object.assign({},T[0],{lab:'Whole model'}):{lab:'Whole model',ch:T,m:[...new Set(T.flatMap(g=>g.m))]};
+  const path=[{node:root,prev:null,next:null},...RPATH],cur=path[path.length-1];
+  $('#mf1').innerHTML=path.map((p,x)=>x===path.length-1?`<b>${esc(p.lab||p.node.lab)}</b>`:`<a href="#" data-rp="${x}">${esc(p.lab||p.node.lab)}</a>`).join(' › ');
+  const W=linkWeights(mode);
+  if(!W.E.length){$('#mh1').textContent='Main chain';$('#mnote1').textContent=mode==='flow'?'No link carries any of the gap between the scenarios. Switch link weights to "model structure".':'No links.';$('#lmap1').innerHTML='';return}
+  const R=routeIn(cur.node,cur.prev,cur.next,mode),kids=R.kids,ch=R.chain;
+  $('#mh1').textContent=path.length===1?'Main chain of the model':`Main chain inside ${cur.node.lab}`;
+  const nOther=kids.length-ch.length;
+  $('#mnote1').innerHTML=`${ch.length} step${ch.length===1?'':'s'}${nOther>0?` (${nOther} other ${cur.node.ch?'group':'variable'}${nOther===1?'':'s'} at this level are off the main chain)`:''}. ${cur.prev?`Starts where links from <b>${esc(cur.prevLab)}</b> enter`:'Starts at the heaviest link'}${cur.next?` and ends where links leave for <b>${esc(cur.nextLab)}</b>`:''}. ${kids.some(c=>c.v==null)?'Click a step (▸) to see the chain inside it.':'Double-click a variable for its details.'}`;
+  // layout: steps left to right, wrapping, plus the previous and next steps as dashed boxes
+  const items=[];if(cur.prev)items.push({k:'prev',lab:cur.prevLab});ch.forEach((x,j)=>items.push({k:'step',x,j}));if(cur.next)items.push({k:'next',lab:cur.nextLab});
+  const BW=196,BH=46,GX=56,GY=34,PER=Math.max(3,Math.floor(((($('#t-lay').clientWidth||1100)-20)+GX)/(BW+GX))),rows=Math.ceil(items.length/PER);
+  const P=items.map((it,i)=>{const r=Math.floor(i/PER),c=r%2?PER-1-(i%PER):i%PER;return {x:10+c*(BW+GX),y:22+r*(BH+GY)}});
+  const W_=10+Math.min(items.length,PER)*(BW+GX)-GX+10,H=22+rows*(BH+GY)-GY+12;
+  const gapCol=g=>{if(g==null)return'var(--card)';const t=Math.min(1,Math.abs(g)/3);return g<0?`rgba(217,45,32,${.12+.55*t})`:`rgba(15,157,88,${.12+.55*t})`};
+  let ed='';for(let i=1;i<items.length;i++){const a=P[i-1],b=P[i];let d;if(a.y===b.y){const x1=a.x<b.x?a.x+BW:a.x,x2=a.x<b.x?b.x:b.x+BW,y=a.y+BH/2;d=`M${x1},${y} L${x2},${y}`}else{const x=a.x+BW/2;d=`M${x},${a.y+BH} L${x},${b.y}`}
+   let w='';if(items[i-1].k==='step'&&items[i].k==='step'){const z=R.agg[items[i-1].x].get(items[i].x);w=z?`<title>link weight ${z.toPrecision(3)}</title>`:''}
+   ed+=`<path d="${d}" fill="none" stroke="var(--a)" stroke-width="2.4" marker-end="url(#rt)"${items[i-1].k!=='step'||items[i].k!=='step'?' stroke-dasharray="5 4"':''}>${w}</path>`}
+  let nd='';items.forEach((it,i)=>{const p=P[i];
+   if(it.k!=='step'){nd+=`<g><rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="9" fill="var(--bg,#fff)" stroke="var(--mut)" stroke-dasharray="5 4"/><text x="${p.x+8}" y="${p.y+17}" font-size="10.5" fill="var(--mut)">${it.k==='prev'?'from the step before':'on to the next step'}</text><text x="${p.x+8}" y="${p.y+34}" font-size="11.5" fill="var(--fg)">${esc(it.lab.length>24?it.lab.slice(0,23)+'…':it.lab)}</text></g>`;return}
+   const c=kids[it.x];
+   if(c.v!=null){const n=D.nodes[c.v],g=gapOf(n);nd+=`<g class="rv" data-n="${esc(n)}" style="cursor:pointer"><title>${esc(n)}${g!=null?`: gap ${pct(g)}`:': unchanged'}. Double-click for details.</title><rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="7" fill="var(--bg,#fff)"/><rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="7" fill="${gapCol(g)}" stroke="var(--fg)" stroke-opacity=".5"/><text x="${p.x+8}" y="${p.y+18}" font-size="10.5" fill="var(--mut)">step ${it.j+1}</text><text x="${p.x+8}" y="${p.y+35}" font-size="12" font-weight="600" fill="var(--fg)">${esc(n.length>23?n.slice(0,22)+'…':n)}${g!=null?` <tspan font-weight="400" font-size="11">${pct(g)}</tspan>`:''}</text></g>`}
+   else{const chn=c.m.filter(i=>ROW[D.nodes[i]]).length,more=!!(c.ch||c.m.length>1);nd+=`<g class="rg" data-j="${it.j}" style="cursor:pointer"><title>${esc(c.lab)}: ${c.m.length} variables (${chn} changed)${c.k?`, joined to the rest through ${c.k.length} key variable${c.k.length===1?'':'s'}`:''}. Click to see the chain inside it.</title><rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="9" fill="var(--card)" stroke="var(--a)" stroke-width="1.6"/><text x="${p.x+8}" y="${p.y+17}" font-size="10.5" fill="var(--mut)">step ${it.j+1} · ${c.m.length.toLocaleString()} vars${more?' ▸':''}</text><text x="${p.x+8}" y="${p.y+34}" font-size="11.5" font-weight="600" fill="var(--fg)">${esc(c.lab.length>25?c.lab.slice(0,24)+'…':c.lab)}</text></g>`}});
+  const S=LVS[1];S.full=[0,0,W_,H];S.v=S.full.slice();
+  $('#lmap1').innerHTML=`<svg id="lsvg1" viewBox="${S.v.join(' ')}" style="width:${Math.min(($('#t-lay').clientWidth||1100),W_)}px;max-width:100%;height:${Math.round(Math.min(700,H*Math.min(1,(($('#t-lay').clientWidth||1100))/W_)))}px;border:1px solid var(--line);border-radius:10px;cursor:grab;touch-action:none"><defs><marker id="rt" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--a)"/></marker></defs>${ed}${nd}</svg>`;
+  const sv=$('#lsvg1');panZoom(sv,S,'[data-lz1]','lz1');
+  // chain as text under the map
+  $('#mch1').innerHTML=`<div style="margin:4px 0">${ch.map(x=>{const c=kids[x];return c.v!=null?vlink(D.nodes[c.v]):`<b>${esc(c.lab)}</b>`}).join(' → ')}</div>`;
+  sv.addEventListener('click',e=>{const g=e.target.closest('.rg');if(!g)return;const j=+g.dataset.j,c=kids[ch[j]];if(!(c.ch||c.m.length>1))return;
+   const before=j>0?kids[ch[j-1]]:null,after=j<ch.length-1?kids[ch[j+1]]:null,lab=x=>x.v!=null?D.nodes[x.v]:x.lab;
+   RPATH.push({node:c,lab:`step ${j+1}: ${c.lab}`,prev:before?new Set(before.m):cur.prev,prevLab:before?lab(before):cur.prevLab,next:after?new Set(after.m):cur.next,nextLab:after?lab(after):cur.nextLab});drawAll()});
+  sv.addEventListener('dblclick',e=>{const g=e.target.closest('.rv');if(g)show(g.dataset.n)})}
+ $('#t-lay').addEventListener('click',e=>{const a=e.target.closest('[data-rp]');if(a){e.preventDefault();RPATH=RPATH.slice(0,+a.dataset.rp);drawAll()}});
+ // ---- all variables in one map, folded level by level; click a group to unfold it in place
+ const FOLD=new Set();let FTOP=null,FPATH=null;
+ function foldTree(){if(FTOP)return FTOP;const T=Y.grp?(Y.grp.tree||[]):[],inT=new Set();T.forEach(g=>g.m.forEach(i=>inT.add(i)));
+  const rest=[];const AFS=new Set((Y.grp&&Y.grp.af)||[]);for(let i=0;i<N;i++)if(!inT.has(i)&&!AFS.has(i))rest.push(i);FTOP=T.slice();if(rest.length)FTOP.push({m:rest,k:[],lab:'(not linked)'});
+  let id=0;const par=new Map();const w=(g,top,up)=>{g.__f=g.__f||('f'+(id++));g.__top=top;par.set(g,up);(g.ch||[]).forEach(c=>w(c,top,g))};FTOP.forEach((g,x)=>w(g,x,null));
+  FPATH=new Map();const pv=(g,anc)=>{const a=[...anc,g];if(g.ch)g.ch.forEach(c=>pv(c,a));else g.m.forEach(v=>FPATH.set(v,a))};FTOP.forEach(g=>pv(g,[]));FTOP.par=par;return FTOP}
+ function foldOf(g){FOLD.delete(g);(g.ch||[]).forEach(foldOf)}
+ function drawFoldTo(el,FS,sid,S,main){const top=foldTree();
+  // what each variable is shown as: its outermost folded group, or itself
+  const disp=new Map(),items=new Map();
+  const AFG=new Set((Y.grp&&Y.grp.af)||[]);
+  for(let i=0;i<N;i++){if(AFG.has(i))continue;const pa=FPATH.get(i);let d=null;if(pa){for(const g of pa){if(!FS.has(g)){d=g;break}}}const key=d?d.__f:'v'+i;disp.set(i,key);if(!items.has(key))items.set(key,d?{g:d}:{v:i,top:pa?pa[0].__top:-1,parent:pa?pa[pa.length-1]:null})}
+  const ids=[...items.keys()],cnt=new Map();
+  for(let v=0;v<N;v++){const dv=disp.get(v);if(dv==null)continue;for(const u of D.par[v]){const du=disp.get(u);if(du==null||du===dv)continue;const k=du+'|'+dv;cnt.set(k,(cnt.get(k)||0)+1)}}
+  const edges=[...cnt.keys()].map(x=>x.split('|'));const col=layerCols(ids,edges);
+  const cols=new Map();ids.forEach(d=>{const c=col.get(d);if(!cols.has(c))cols.set(c,[]);cols.get(c).push(d)});
+  const topOf=d=>{const it=items.get(d);return it.g?it.g.__top:it.top};
+  const cks=[...cols.keys()].sort((a,b)=>a-b),pos=new Map();cks.forEach(c=>{cols.get(c).sort((a,b)=>topOf(a)-topOf(b));cols.get(c).forEach((d,r)=>pos.set(d,r))});
+  const pin=new Map();edges.forEach(([u,v])=>{if(!pin.has(v))pin.set(v,[]);pin.get(v).push(u)});
+  for(let sw=0;sw<3;sw++)cks.forEach((c,j)=>{if(!j)return;const a=cols.get(c);a.sort((x,y)=>{const m=z=>{const ps=pin.get(z)||[];return ps.length?ps.reduce((s,p)=>s+pos.get(p),0)/ps.length:1e9};return (m(x)-m(y))||(topOf(x)-topOf(y))});a.forEach((d,r)=>pos.set(d,r))});
+  const BW=196,BH=28,GH=42,GX=70,SX=12,GY=9,R=Math.max(12,Math.min(36,Math.ceil(Math.sqrt(ids.length)*1.5))),hOf=d=>items.get(d).g?GH:BH;
+  const nsub=new Map(),x0=new Map();let xc=10;cks.forEach(c=>{nsub.set(c,Math.max(1,Math.ceil(cols.get(c).length/R)));x0.set(c,xc);xc+=nsub.get(c)*(BW+SX)-SX+GX});
+  const P=new Map();let H=0;cks.forEach(c=>{const a=cols.get(c),rk=Math.ceil(a.length/nsub.get(c)),y=[...Array(nsub.get(c))].map(()=>12);a.forEach((d,r)=>{const sc=Math.floor(r/rk);P.set(d,{x:x0.get(c)+sc*(BW+SX),y:y[sc]});y[sc]+=hOf(d)+GY;H=Math.max(H,y[sc])})});
+  const W=xc-GX+20,hue=t=>t<0?'var(--mut)':`hsl(${(t*67)%360},62%,48%)`;
+  const gapCol=g=>{if(g==null)return'var(--card)';const t=Math.min(1,Math.abs(g)/3);return g<0?`rgba(217,45,32,${.12+.55*t})`:`rgba(15,157,88,${.12+.55*t})`};
+  const EO=Math.max(.08,Math.min(.38,24/Math.max(1,edges.length))).toFixed(2);let ed='';edges.forEach(([u,v])=>{const A=P.get(u),B=P.get(v);if(!A||!B)return;const c=cnt.get(u+'|'+v),x1=A.x+BW,y1=A.y+hOf(u)/2,y2=B.y+hOf(v)/2;let d;
+   if(x1<B.x){const m=(x1+B.x)/2;d=`M${x1},${y1} C${m},${y1} ${m},${y2} ${B.x},${y2}`}else{const bx=Math.max(x1,B.x+BW)+26;d=`M${x1},${y1} C${bx},${y1} ${bx},${y2} ${B.x+BW},${y2}`}
+   ed+=`<path d="${d}" fill="none" stroke="var(--mut)" stroke-opacity="${EO}" stroke-width="${Math.min(5,1+Math.log2(c))}" marker-end="url(#lf${sid})" data-e="${u},${v}"><title>${c} link${c>1?'s':''}</title></path>`});
+  let nd='';ids.forEach(d=>{const p=P.get(d),it=items.get(d),stripe=`<rect x="${p.x}" y="${p.y}" width="5" height="${hOf(d)}" rx="2" fill="${hue(topOf(d))}"/>`;
+   if(it.g){const g=it.g,ch=g.m.filter(i=>ROW[D.nodes[i]]).length,can=!!(g.ch||g.m.length>1);
+    nd+=`<g class="fg" data-f="${g.__f}" style="cursor:${can?'pointer':'default'}"><title>${esc(g.lab)}: ${g.m.length} variables (${ch} changed)${g.k.length?`, joined to the rest through ${g.k.length} key variable${g.k.length===1?'':'s'}`:''}. Click to unfold.</title><rect x="${p.x}" y="${p.y}" width="${BW}" height="${GH}" rx="8" fill="var(--card)" stroke="var(--mut)" stroke-opacity=".7"/>${stripe}<text x="${p.x+11}" y="${p.y+16}" font-size="11" font-weight="600" fill="var(--fg)">${esc(g.lab.length>27?g.lab.slice(0,26)+'…':g.lab)}</text><text x="${p.x+11}" y="${p.y+32}" font-size="10.5" fill="var(--mut)">${g.m.length.toLocaleString()} vars · ${ch.toLocaleString()} changed${can?' · ▸':''}</text></g>`}
+   else{const n=D.nodes[it.v],g=gapOf(n),key=it.parent&&it.parent.k&&it.parent.k.includes(it.v);
+    nd+=`<g class="fv" data-n="${esc(n)}" data-i="${d}" style="cursor:pointer"><title>${esc(n)}${g!=null?`: gap ${pct(g)}`:': unchanged'}${it.parent?` (in ${it.parent.lab})`:''}${key?', key variable of its group':''}. Double-click for details.</title><rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="5" fill="var(--bg,#fff)"/><rect x="${p.x}" y="${p.y}" width="${BW}" height="${BH}" rx="5" fill="${gapCol(g)}" stroke="var(--line)"/>${stripe}<text x="${p.x+11}" y="${p.y+18}" font-size="11" fill="var(--fg)">${key?'🔑 ':''}${esc(n.length>20?n.slice(0,19)+'…':n)}</text></g>`}});
+  if(!S.full||S.full[2]!==W||S.full[3]!==H+10){S.full=[0,0,W,H+10];S.v=S.full.slice()}
+  const cw=$('#t-lay').clientWidth||1100,w=Math.min(cw,Math.round(W*1.05));
+  el.innerHTML=`<svg id="${sid}" viewBox="${S.v.join(' ')}" style="width:${w}px;max-width:100%;height:${Math.round(Math.min(760,Math.max(160,w*(H+10)/W)))}px;border:1px solid var(--line);border-radius:10px;cursor:grab;touch-action:none"><defs><marker id="lf${sid}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--mut)"/></marker></defs>${ed}${nd}</svg>`;
+  const sv=el.querySelector('svg');panZoom(sv,S,main?'[data-lz1]':'[data-none]','lz1');
+  sv.addEventListener('mouseover',e=>{const g=e.target.closest('.fg,.fv');if(!g)return;const i=g.dataset.f||g.dataset.i;sv.querySelectorAll('path[data-e]').forEach(pth=>{const [u,v]=pth.dataset.e.split(',');const on=u===i||v===i;pth.setAttribute('stroke',on?'var(--a)':'var(--mut)');pth.setAttribute('stroke-opacity',on?'.9':EO)})});
+  const byF=new Map();const wf=g=>{byF.set(g.__f,g);(g.ch||[]).forEach(wf)};top.forEach(wf);
+  sv.addEventListener('click',e=>{const b=e.target.closest('.fg');if(!b)return;const g=byF.get(b.dataset.f);if(!g||!(g.ch||g.m.length>1))return;FOLD.add(g);LVS[1].full=null;drawAll()});
+  const nv=[...items.values()].filter(x=>x.v!=null).length;if(!main)return {boxes:ids.length,nv};
+  sv.addEventListener('dblclick',e=>{const g=e.target.closest('.fv');if(g)show(g.dataset.n)});
+  const open=[...FS].filter(g=>![...(g.ch||[])].some(c=>FOLD.has(c)));   // the deepest unfolded groups
+  $('#mf1').innerHTML=open.length?`Unfolded: ${open.slice(0,12).map(g=>`<span class="badge" style="cursor:pointer;border-left:4px solid ${hue(g.__top)}" data-ff="${g.__f}" title="fold back">${esc(g.lab)} ✕</span>`).join(' ')}${open.length>12?` … and ${open.length-12} more`:''}`:'';
+  $('#mnote1').textContent=`${ids.length.toLocaleString()} boxes: ${(ids.length-nv).toLocaleString()} folded groups and ${nv.toLocaleString()} single variables, covering all ${(N-((Y.grp&&Y.grp.af)||[]).length).toLocaleString()} variables${((Y.grp&&Y.grp.af)||[]).length?` (${(Y.grp.af).length} add-factor series are shown with their variables, not as boxes)`:''}. ${ids.length>400?'That is a lot of boxes; fold some groups back to keep it readable. ':''}Click a group to unfold it here; arrow width = number of links between what is shown.`;
+  $('#mf1').onclick=e=>{const c=e.target.closest('[data-ff]');if(!c)return;foldOf(byF.get(c.dataset.ff));LVS[1].full=null;drawAll()};return {boxes:ids.length,nv}}
+ const LVF={};let FINIT=false;
+ function drawFold(){const top=foldTree();showSlots(1);$('#mch1').innerHTML='';$('#mh1').textContent='All variables';
+  if(!FINIT){FINIT=true;if(top.length===1&&(top[0].ch||top[0].m.length>1))FOLD.add(top[0])}
+  drawFoldTo($('#lmap1'),FOLD,'lsvg1',LVS[1],true);
+  const box=$('#mch1');if(!$('#flev').checked){box.innerHTML='';return}
+  // every level as its own plot: level d = all groups above depth d unfolded
+  const dep=new Map();const w=(g,d)=>{dep.set(g,d);(g.ch||[]).forEach(c=>w(c,d+1))};top.forEach(g=>w(g,1));const maxd=Math.max(...dep.values())+1;
+  let h='';for(let d=1;d<=maxd;d++)h+=`<h3 style="margin:18px 0 4px">Level ${d}</h3><div class="hint" id="flvn${d}"></div><div id="flv${d}"></div>`;box.innerHTML=h;
+  for(let d=1;d<=maxd;d++){const FS=new Set([...dep.keys()].filter(g=>dep.get(g)<d&&g.lab!=='(not linked)'&&(g.ch||g.m.length>1)));
+   // count boxes first
+   const cnt=new Set(),AFL=new Set((Y.grp&&Y.grp.af)||[]);for(let i=0;i<N;i++){if(AFL.has(i))continue;const pa=FPATH.get(i);let k='v'+i;if(pa)for(const g of pa){if(!FS.has(g)){k=g.__f;break}}cnt.add(k)}
+   if(cnt.size>500){$('#flvn'+d).textContent=`${cnt.size.toLocaleString()} boxes at this level: too many to draw. Use the map above and unfold step by step.`;for(let e=d+1;e<=maxd;e++){const x=$('#flvn'+e);if(x){x.previousElementSibling.remove();x.nextElementSibling.remove();x.remove()}}break}
+   LVF[d]=LVF[d]||{};const r=drawFoldTo($('#flv'+d),FS,'lsvgf'+d,LVF[d],false);
+   $('#flvn'+d).textContent=`${r.boxes.toLocaleString()} boxes (${(r.boxes-r.nv).toLocaleString()} groups, ${r.nv.toLocaleString()} single variables).`}}
+ $('#ffold').onclick=()=>{FOLD.clear();LVS[1].full=null;drawAll()};
+ $('#flev').onchange=()=>drawAll();
+ $('#fone').onclick=()=>{const top=foldTree(),front=[];const w=g=>{if(FOLD.has(g))(g.ch||[]).forEach(w);else if((g.ch||g.m.length>1)&&g.lab!=='(not linked)')front.push(g)};top.forEach(w);front.forEach(g=>FOLD.add(g));LVS[1].full=null;drawAll()};
+ {const dl=$('#sdl');if(dl)dl.innerHTML=Object.keys(SW).slice(0,30000).map(k=>`<option value="${esc(D.nodes[+k])}">`).join('');
+  const go=()=>{const v=$('#sy').value.trim().toUpperCase(),i=NI[v]!=null?NI[v]:NI[$('#sy').value.trim()];if(i==null){$('#mnote1').innerHTML=`<div class="card">${esc($('#sy').value)} is not in the model.</div>`;return}if(i!==SY){if(SY!=null)SHIST.push(SY);SY=i}drawStory()};
+  $('#sgo').onclick=go;$('#sy').addEventListener('keydown',e=>{if(e.key==='Enter')go()});['#sthr','#sn','#sper'].forEach(x=>$(x).addEventListener('change',()=>drawStory()));
+  const sp=$('#sper');if(D.eshp&&Object.keys(D.eshp).length){const WP=D.per.length-D.wsi;for(let i=0;i<WP;i++)sp.insertAdjacentHTML('beforeend',`<option value="${i}">${esc(D.per[D.wsi+i])}</option>`)}else sp.value='end'}
+ function drawAll(){const m=$('#mby').value;$('#mhint').innerHTML=HINTS[m]+` Colour is the gap at the end (green up, red down, grey unchanged). Double-click a box for its details. Scroll to zoom, drag to move.`;
+  $('#mcc').style.display=(m==='spc'||m==='flow')?'':'none';$('#mcl').style.display=m==='lay'?'':'none';$('#mcg').style.display=m==='grp'?'':'none';$('#mcr').style.display=m==='route'?'':'none';$('#mcf').style.display=m==='fold'?'':'none';$('#mcs').style.display=m==='story'?'':'none';
+  if(m!=='grp'&&m!=='route'&&m!=='fold')showSlots(3);
+  if(m==='lay'){[1,2,3].forEach(k=>$('#mch'+k).innerHTML='');drawMaps()}else if(m==='grp')drawGroups();else if(m==='route')drawRoute();else if(m==='fold')drawFold();else if(m==='story')drawStory();else drawChains(m)}
+ function drawMaps(){const a=meas(),cap=Math.max(20,+$('#mn').value||200),link=$('#mlink').checked;
+  let t1=Math.max(2,+$('#t1').value||2),t2=Math.max(1,Math.min(t1-1,+$('#t2').value||1));
+  const tier=(lo,hi)=>{const out=[];for(let i=0;i<N;i++){const v=val(i,a);if(v!=null&&v>=lo&&v<hi)out.push(i)}return out};
+  const T=[null,tier(t1,Infinity),tier(t2,t1),tier(1,t2)],shown={};
+  const label=['',`Map 1 — core: ${t1}+ layers`,`Map 2 — ${t2===t1-1?t2:`${t2}–${t1-1}`} layers`,`Map 3 — ${t2-1<=1?1:`1–${t2-1}`} layer${t2-1===1?'':'s'}`];
+  for(const k of [1,2,3]){$('#mh'+k).textContent=label[k];let ids=T[k],ghosts=[],extra='';
+   if(k>1){const up=new Set(T[k-1]),f=FOC[k-1]!=null?FOC[k-1]:(k===3?FOC[1]:null);
+    if(f!=null){const r=reach(f);ids=ids.filter(i=>r.has(i));extra=` reached from ${D.nodes[f]}`}
+    else if(link){ids=ids.filter(i=>D.par[i].some(p=>up.has(p)))}
+    const cand=ids.slice().sort(rank(a)).slice(0,cap),gc=new Map();
+    cand.forEach(i=>D.par[i].forEach(p=>{if(up.has(p))gc.set(p,(gc.get(p)||0)+1)}));
+    ghosts=[...gc.keys()].sort((x,y)=>gc.get(y)-gc.get(x)).slice(0,40);
+    if(FOC[k-1]!=null&&!ghosts.includes(FOC[k-1]))ghosts.unshift(FOC[k-1])}
+   const total=ids.length;ids=ids.slice().sort(rank(a)).slice(0,cap);shown[k]=ids;
+   {const fk=k>1?(FOC[k-1]!=null?k-1:(k===3&&FOC[1]!=null?1:null)):null;$('#mf'+k).innerHTML=fk!=null?`<span class="badge" style="cursor:pointer" data-cf="${fk}">narrowed to ${esc(D.nodes[FOC[fk]])} ✕</span>`:''}
+   draw(k,ids,ghosts,a,total?`${total.toLocaleString()} variables${extra}${k>1&&!extra&&link?` linked to Map ${k-1}`:''}${total>cap?`; showing the ${cap} with the most layers and largest gaps`:''}.`:`No variables${extra} in this tier.`)}}
+ $('#t-lay').addEventListener('click',e=>{const c=e.target.closest('[data-cf]');if(c){FOC[+c.dataset.cf]=null;if(c.dataset.cf==='1')FOC[2]=null;drawAll()}});
+ if(!Object.keys(D.esh||{}).length&&$('#rw'))$('#rw').value='spc';
+ ['#t1','#t2','#mn','#mlink','#c1','#c2','#c3','#mby','#gk','#gonly','#rw'].forEach(s=>$(s).addEventListener('input',e=>{FOC[1]=FOC[2]=null;GSEL[1]=GSEL[2]=null;if(e.target.id==='mby'){GPATH=[];RPATH=[]}if(e.target.id==='rw')RPATH=[];drawAll()}));
+ if($('#lm'))$('#lm').addEventListener('input',()=>RC.clear());
+ drawAll();
+ // ---- all variables in one table, folded by the group levels
+ (function(){if(!Y.grp)return;const T=Y.grp.tree||[],inT=new Set();const walk=g=>{g.m.forEach(i=>inT.add(i))};T.forEach(walk);
+  const rest=[];const AFS=new Set((Y.grp&&Y.grp.af)||[]);for(let i=0;i<N;i++)if(!inT.has(i)&&!AFS.has(i))rest.push(i);
+  const top=T.slice();if(rest.length)top.push({m:rest,k:[],lab:'(not linked to any other variable)'});
+  const root={lab:'Whole model',ch:top,m:[...inT,...rest],k:[]};
+  $('#t-lay').insertAdjacentHTML('beforeend',`<h2>All variables, by group</h2><div class="hint">Every variable, folded by the same group levels as the map. Click ▸ to open a group; a group's rows show how many variables it has, how many changed, its biggest gap at the end and where, its key variables (the fewest variables all its links to the rest pass through) and the most layers inside it. 🔑 marks a group's key variables.</div>
+  <div class="ctl"><input type="text" id="tq" placeholder="find a variable, e.g. FGDP$.IUSA" style="min-width:240px"> <button class="btn" id="tx1">open one level</button> <button class="btn" id="tx0">fold all</button> <button class="btn" id="tcsv">download CSV</button> <span id="tqn" class="hint"></span></div>
+  <div class="tw"><table><thead><tr><th>Group / variable</th><th class="n">Variables</th><th class="n">Changed</th><th class="n">Gap at end</th><th>Biggest gap inside</th><th class="n">Key variables</th><th class="n">Layers</th></tr></thead><tbody id="ttb"></tbody></table></div>`);
+  const ST=new Map(),stat=g=>{if(ST.has(g))return ST.get(g);let ch=0,big=null,bv=-1,lay=0;for(const i of g.m){const n=D.nodes[i],r=ROW[n];if(r)ch++;const gv=gapOf(n);if(gv!=null&&Math.abs(gv)>bv){bv=Math.abs(gv);big=i}if(Y.d[i]>lay)lay=Y.d[i]}const o={ch,big,lay};ST.set(g,o);return o};
+  const kidsOf=g=>g.ch?g.ch:null,NODE=new Map();let seq=0;
+  const idOf=g=>{if(!g.__id){g.__id='n'+(seq++);NODE.set(g.__id,g)}return g.__id};
+  function rowG(g,depth,pid){const st=stat(g),id=idOf(g),bn=st.big!=null?D.nodes[st.big]:null;
+   return `<tr data-id="${id}" data-p="${pid}" data-d="${depth}" class="tg"><td style="padding-left:${6+depth*18}px;white-space:nowrap"><span class="tw_" data-t="${id}" style="cursor:pointer;display:inline-block;width:14px">▸</span><b>${esc(g.lab)}</b></td><td class="n">${g.m.length.toLocaleString()}</td><td class="n">${st.ch.toLocaleString()}</td><td class="n"></td><td class="small">${bn?`${vlink(bn)} <span class="${cls(gapOf(bn))}">${pct(gapOf(bn))}</span>`:'–'}</td><td class="n" title="${esc(g.k.slice(0,20).map(i=>D.nodes[i]).join(', '))}${g.k.length>20?', …':''}">${g.k.length?g.k.length.toLocaleString():'–'}</td><td class="n">${st.lay}</td></tr>`}
+  function rowV(i,depth,pid,keys){const n=D.nodes[i],g=gapOf(n);
+   return `<tr data-p="${pid}" data-d="${depth}" data-v="${esc(n)}"><td style="padding-left:${6+depth*18+14}px">${keys.has(i)?'🔑 ':''}${vlink(n)}</td><td class="n"></td><td class="n">${ROW[n]?'yes':''}</td><td class="n ${cls(g)}">${g==null?'unchanged':pct(g)}</td><td></td><td class="n"></td><td class="n">${Y.d[i]}</td></tr>`}
+  const tb=$('#ttb');
+  function open(id){const g=NODE.get(id),tr=tb.querySelector(`tr[data-id="${id}"]`);if(!g||!tr||tr.dataset.open)return;tr.dataset.open='1';tr.querySelector('.tw_').textContent='▾';
+   const d=+tr.dataset.d+1,ks=g.ch?g.ch:null;let h='';
+   if(ks)h=ks.map(c=>rowG(c,d,id)).join('');
+   else{const keys=new Set(g.k);h=g.m.slice().sort((a,b)=>Math.abs(gapOf(D.nodes[b])||0)-Math.abs(gapOf(D.nodes[a])||0)||(D.nodes[a]<D.nodes[b]?-1:1)).map(i=>rowV(i,d,id,keys)).join('')}
+   tr.insertAdjacentHTML('afterend',h)}
+  function close(id){const tr=tb.querySelector(`tr[data-id="${id}"]`);if(!tr)return;delete tr.dataset.open;tr.querySelector('.tw_').textContent='▸';
+   const kill=[id];for(let x=0;x<kill.length;x++)tb.querySelectorAll(`tr[data-p="${kill[x]}"]`).forEach(r=>{if(r.dataset.id)kill.push(r.dataset.id);r.remove()})}
+  if(root.ch.length===1&&!root.ch[0].ch)root.ch[0]=Object.assign({},root.ch[0],{lab:'Whole model'});
+  function reset(){tb.innerHTML=root.ch.map(g=>rowG(g,0,'root')).join('')}
+  reset();
+  tb.addEventListener('click',e=>{const t=e.target.closest('.tw_');if(!t)return;const tr=t.closest('tr');tr.dataset.open?close(tr.dataset.id):open(tr.dataset.id)});
+  $('#tx0').onclick=reset;
+  $('#tx1').onclick=()=>{const rows=[...tb.querySelectorAll('tr.tg')].filter(r=>!r.dataset.open);if(!rows.length)return;const md=Math.min(...rows.map(r=>+r.dataset.d));rows.filter(r=>+r.dataset.d===md).forEach(r=>open(r.dataset.id))};
+  // find: open the folds down to a variable
+  let PATHS=null;const pathTo=i=>{if(!PATHS){PATHS=new Map();const w=(g,anc)=>{const a=[...anc,g];if(g.ch)g.ch.forEach(c=>w(c,a));else g.m.forEach(v=>PATHS.set(v,a))};root.ch.forEach(g=>w(g,[]))}return PATHS.get(i)};
+  $('#tq').addEventListener('change',()=>{const q=$('#tq').value.trim().toUpperCase();if(!q)return;let i=NI[q];
+   if(i==null){const hit=D.nodes.findIndex(n=>n.includes(q));i=hit<0?null:hit}
+   if(i==null){$('#tqn').textContent='not found';return}const pa=pathTo(i);if(!pa){$('#tqn').textContent='not in the table';return}
+   reset();pa.forEach(g=>open(idOf(g)));const r=tb.querySelector(`tr[data-v="${CSS.escape(D.nodes[i])}"]`);
+   $('#tqn').textContent=pa.map(g=>g.lab).join(' › ');if(r){r.style.background='var(--hl)';r.scrollIntoView({block:'center'})}});
+  // CSV of every variable with its group path
+  $('#tcsv').onclick=()=>{const lines=[],maxd=[0];const w=(g,anc)=>{const a=[...anc,g.lab];if(g.ch)g.ch.forEach(c=>w(c,a));else{const ks=new Set(g.k);g.m.forEach(i=>{const n=D.nodes[i],gv=gapOf(n);if(a.length>maxd[0])maxd[0]=a.length;lines.push([a,n,ROW[n]?1:0,gv==null?'':gv,Y.d[i],ks.has(i)?1:0])})}};
+   root.ch.forEach(g=>w(g,[]));const q=x=>/[",\n]/.test(String(x))?'"'+String(x).replace(/"/g,'""')+'"':String(x);
+   const head=[...Array(maxd[0]).keys()].map(k=>'level '+(k+1)).concat(['variable','changed','gap at end %','layers','key variable of its group']);
+   const csv=[head.map(q).join(',')].concat(lines.map(([a,n,c,g,l,k])=>[...a,...Array(maxd[0]-a.length).fill('')].concat([n,c,g,l,k]).map(q).join(','))).join('\n');
+   const b=new Blob([csv],{type:'text/csv'}),u=URL.createObjectURL(b),x=document.createElement('a');x.href=u;x.download='variables_by_group.csv';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)};
+ })();
+})();
+function panZoom(sv,S,btnSel,attr){attr=attr||'lz';if(!sv)return;const set=()=>sv.setAttribute('viewBox',S.v.join(' '));
+ const zoomAt=(f,cx,cy)=>{const [x,y,w,h]=S.v,nw=Math.min(S.full[2]*2,Math.max(S.full[2]/40,w*f)),k=nw/w;S.v=[cx-(cx-x)*k,cy-(cy-y)*k,nw,h*k];set()};
+ const toSvg=(ex,ey)=>{const r=sv.getBoundingClientRect(),[x,y,w,h]=S.v,sc=Math.max(w/r.width,h/r.height),ox=(r.width*sc-w)/2,oy=(r.height*sc-h)/2;return[x-ox+(ex-r.left)*sc,y-oy+(ey-r.top)*sc,sc]};
+ sv.addEventListener('wheel',e=>{e.preventDefault();const [cx,cy]=toSvg(e.clientX,e.clientY);zoomAt(e.deltaY>0?1.15:1/1.15,cx,cy)},{passive:false});
+ let drag=null,moved=false;
+ sv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,S.v.slice()];moved=false});
+ window.addEventListener('pointermove',e=>{if(!drag)return;const sc=toSvg(0,0)[2],dx=(e.clientX-drag[0])*sc,dy=(e.clientY-drag[1])*sc;if(Math.abs(dx)+Math.abs(dy)>2)moved=true;S.v=[drag[2][0]-dx,drag[2][1]-dy,drag[2][2],drag[2][3]];set()});
+ window.addEventListener('pointerup',()=>{drag=null});
+ sv.addEventListener('click',e=>{if(moved){e.stopPropagation();e.preventDefault();moved=false}},true);
+ document.querySelectorAll(btnSel).forEach(b=>b.onclick=()=>{const [x,y,w,h]=S.v,z=b.dataset[attr];if(z==='reset'){S.v=S.full.slice();set()}else zoomAt(z==='in'?1/1.3:1.3,x+w/2,y+h/2)})}
+// ---------- influence
+function infSummary(r,what){return `<div class="kpis"><div class="kpi"><span class="mut small">linked through equations</span><b>${r.reach.toLocaleString()}</b></div><div class="kpi"><span class="mut small">actually move (≥${r.thr}%)</span><b>${r.moved.toLocaleString()}</b></div><div class="kpi"><span class="mut small">move ≥ 1%</span><b>${r.ge1.toLocaleString()}</b></div><div class="kpi"><span class="mut small">0.1–1%</span><b>${r.b01.toLocaleString()}</b></div><div class="kpi"><span class="mut small">${r.thr}–0.1%</span><b>${r.b001.toLocaleString()}</b></div></div>
+ <div class="hint">${what}. ${r.resolved.toLocaleString()} equations re-solved${r.blocked?`; ${r.blocked} linked variables have no evaluable equation and were held fixed`:''}. Largest effect over ${esc(M.ws)}–${esc(M.we)}, as % of the scenario-A level:</div>
+ <div class="tw"><table><thead><tr><th>Variable</th><th>Description</th><th class="n">Largest effect</th><th class="n">%</th><th>When</th></tr></thead><tbody>${r.top.map(t=>`<tr><td>${vlink(t[0])}</td><td class="small">${esc(desc(t[0])).slice(0,60)}</td><td class="n ${cls(t[1])}">${fmt(t[1])}</td><td class="n ${cls(t[1])}">${t[2]==null?'–':(t[1]<0?'−':'+')+t[2].toFixed(2)+'%'}</td><td>${esc(t[3])}</td></tr>`).join('')}</tbody></table></div>`}
+(function(){if(!M.has_eqs)return;
+ const sh=Object.values(D.infl);
+ let h=`<div class="hint">If one variable changes, how many others move, and by how much? <b>Linked</b> = variables that use it directly or indirectly in their equations. <b>Move</b> = the change is re-run through the equations with everything else held at scenario A, and a variable counts if it moves by at least 0.01% of its level.</div>
+ <div class="ctl"><input type="text" id="ix" placeholder="Any variable, e.g. FOIL">${SERVE?'<select id="is"><option value="">its change from A to B</option><option value="1%">+1%</option><option value="-1%">−1%</option><option value="1">+1 unit</option><option value="0.25">+0.25 unit</option></select>':''}<button class="btn" id="igo">Show</button></div><div id="iout"></div>`;
+ if(sh.length){h+=`<h2>Each scenario shock on its own</h2><div class="tw"><table><thead><tr><th>Shock</th><th>Type</th><th class="n">Linked</th><th class="n">Move</th><th class="n">≥1%</th><th class="n">0.1–1%</th><th class="n">&lt;0.1%</th><th>Most affected</th></tr></thead><tbody>${sh.map(r=>`<tr class="cl" data-inf="${esc(r.x)}"><td>${vlink(r.x)}${r.mode==='addfactor'&&r.target!==r.x?' <span class="small mut">→ '+esc(r.target)+'</span>':r.mode==='addfactor'?' <span class="small mut">(its add-factor)</span>':''}</td><td>${badge(ROW[r.x]?ROW[r.x][9]:'')}</td><td class="n">${r.reach.toLocaleString()}</td><td class="n"><b>${r.moved.toLocaleString()}</b></td><td class="n">${r.ge1}</td><td class="n">${r.b01}</td><td class="n">${r.b001}</td><td class="small">${r.top.slice(0,3).map(t=>esc(t[0])+' '+(t[2]==null?'':(t[1]<0?'−':'+')+t[2].toFixed(2)+'%')).join(', ')}</td></tr>`).join('')}</tbody></table></div><div class="hint">Click a row for the full list.</div>`}
+ $('#t-inf').innerHTML=h;
+ $('#t-inf').addEventListener('click',e=>{const r=e.target.closest('[data-inf]');if(r&&!e.target.closest('a')){$('#ix').value=r.dataset.inf;go()}});
+ const go=()=>{const x=$('#ix').value.trim().toUpperCase(),i=NI[x];if(i==null){$('#iout').innerHTML=`<div class="card">${esc(x)} not found. ${sugg(x)}</div>`;return}
+  const shock=SERVE?$('#is').value:'',afT=D.infl[x]&&D.infl[x].mode==='addfactor'?D.infl[x].target:null,direct=CH[i].length;
+  let h=`<div class="card"><b>${esc(x)}</b> ${afT&&afT!==x?'is the add-factor of '+vlink(afT)+'; it':afT?'is moved by its own add-factor; it is used directly in <b>'+direct+'</b> other equation(s) and':'is used directly in <b>'+direct+'</b> equation(s) and'} is linked to <b>${(afT?D.infl[x].reach:D.reach[i]).toLocaleString()}</b> variables in total${afT?' (through its add-factor, including '+esc(afT)+' itself)':''}.${direct||afT?'':' It is an end point: changing it moves nothing else.'}</div>`;
+  if(!direct&&!afT){$('#iout').innerHTML=h;return}
+  if(!shock&&D.infl[x]){const r=D.infl[x];$('#iout').innerHTML=h+infSummary(r,r.mode==='addfactor'?`Effect of the add-factor change of ${esc(r.target)} (from A to B)`:`Effect of ${esc(x)}'s own change from A to B`);return}
+  if(!SERVE){$('#iout').innerHTML=h+`<div class="hint">To see how much the linked variables move, run <code>python scenario_compare.py serve …</code> (any variable, any shock) or <code>influence ${esc(x)}</code> in the terminal.</div>`;return}
+  $('#iout').innerHTML=h+'<div class="hint">Re-solving the equations…</div>';
+  fetch(`/api/influence?x=${encodeURIComponent(x)}&shock=${encodeURIComponent(shock)}`).then(r=>r.json()).then(o=>{
+   $('#iout').innerHTML=h+(o.error?`<div class="card">${esc(o.error)}</div>`:infSummary(o,shock?`Effect of a ${esc(shock)}${shock.endsWith('%')?'':' unit'} change in ${esc(x)}`:`Effect of ${esc(x)}'s own change from A to B`))})};
+ $('#igo').onclick=go;$('#ix').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+})();
+
+// ---------- by concept / geography
+(function(){
+ const note=M.has_eqs?`<div class="hint">A series counts as <b>changed</b> only if the scenario changed it directly: an assumption, or its add-factor changed. Series with the same equation and the same add-factor that moved only because their inputs moved are counted under <b>via formula only</b>. Click a row for the full list.</div>`:'<div class="hint">Click a row for the full list.</div>';
+ const esc2=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ if(D.stem.length){$('#t-stem').innerHTML=note+`<div class="tw"><table><thead><tr><th>Concept</th><th>Description</th><th class="n">Geos changed</th>${M.has_eqs?'<th class="n">Via formula only</th><th class="n">Not evaluable</th>':''}<th class="n">of</th><th class="n">Median |gap at end %| (changed)</th><th>Largest</th></tr></thead><tbody>${D.stem.slice(0,3000).map(r=>`<tr class="cl" data-stem="${esc(r[0])}"><td><b>${esc(r[0])}</b></td><td class="small">${esc(r[8]).slice(0,70)}</td><td class="n"><b>${r[1]}</b></td>${M.has_eqs?`<td class="n mut">${r[2]}</td><td class="n mut">${r[3]||''}</td>`:''}<td class="n mut">${r[4]}</td><td class="n">${r[5]==null?'–':r[5].toFixed(2)+'%'}</td><td class="small">${r[7].map(vlink).join(', ')}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#t-stem').addEventListener('click',e=>{const t=e.target.closest('[data-stem]');if(t&&!e.target.closest('a'))KC.set({q:'^'+esc2(t.dataset.stem)+esc2(D.meta.geo_sep||'.')})})}
+ if(D.geo.length){$('#t-geo').innerHTML=note+`<div class="tw"><table><thead><tr><th>Geography</th><th class="n">Series changed</th>${M.has_eqs?'<th class="n">Via formula only</th><th class="n">Not evaluable</th>':''}<th class="n">of</th><th class="n">Median score (changed)</th><th>Largest changes</th></tr></thead><tbody>${D.geo.map(r=>`<tr class="cl" data-geo="${esc(r[0])}"><td><b>${esc(r[0]||'(none)')}</b></td><td class="n"><b>${r[1]}</b></td>${M.has_eqs?`<td class="n mut">${r[2]}</td><td class="n mut">${r[3]||''}</td>`:''}<td class="n mut">${r[4]}</td><td class="n">${fmt(r[5])}</td><td class="small">${r[6].map(vlink).join(', ')}</td></tr>`).join('')}</tbody></table></div>`;
+  $('#t-geo').addEventListener('click',e=>{const t=e.target.closest('[data-geo]');if(t&&!e.target.closest('a'))KC.set({g:t.dataset.geo||'__none__'})})}
+})();
+
+// ---------- path tracing
+function esh(child,parent){const l=D.esh[NI[child]];if(!l)return null;const p=NI[parent];for(const e of l)if(e[0]===p)return e[1];return null}
+function findPaths(x,y,k){const xi=NI[x],yi=NI[y];if(xi==null||yi==null)return[];const dist=new Map([[xi,0]]),q=[xi];
+ while(q.length){const u=q.shift();if(u===yi)continue;for(const v of CH[u])if(!dist.has(v)){dist.set(v,dist.get(u)+1);q.push(v)}}
+ if(!dist.has(yi))return[];const out=[];(function back(n,acc){if(out.length>=k)return;if(n===xi){out.push([xi,...acc.slice().reverse()]);return}for(const p of D.par[n])if(dist.get(p)===dist.get(n)-1)back(p,[...acc,n])})(yi,[]);return out.map(p=>p.map(i=>D.nodes[i]))}
+function strongest(x,y){const xi=NI[x],yi=NI[y];if(xi==null||yi==null||xi===yi)return null;
+ const best=new Map([[xi,0]]),prev=new Map(),hops=new Map([[xi,0]]),h=[[0,xi]];
+ const push=e=>{h.push(e);let i=h.length-1;while(i>0){const p=(i-1)>>1;if(h[p][0]<=h[i][0])break;[h[p],h[i]]=[h[i],h[p]];i=p}};
+ const pop=()=>{const t=h[0],l=h.pop();if(h.length){h[0]=l;let i=0;for(;;){let a=2*i+1,b=a+1,m=i;if(a<h.length&&h[a][0]<h[m][0])m=a;if(b<h.length&&h[b][0]<h[m][0])m=b;if(m===i)break;[h[m],h[i]]=[h[i],h[m]];i=m}}return t};
+ while(h.length){const [c,u]=pop();if(c>(best.get(u)??Infinity))continue;if(u===yi)break;if(hops.get(u)>=15)continue;
+  for(const v of CH[u]){if(v!==yi&&!ROW[D.nodes[v]])continue;const sh=esh(D.nodes[v],D.nodes[u]);const w=sh?-Math.log(Math.min(1,Math.abs(sh))):7;
+   if(c+w<(best.get(v)??Infinity)){best.set(v,c+w);prev.set(v,u);hops.set(v,hops.get(u)+1);push([c+w,v])}}}
+ if(!best.has(yi))return null;const p=[yi];while(p[p.length-1]!==xi)p.push(prev.get(p[p.length-1]));return p.reverse().map(i=>D.nodes[i])}
+function prodOf(p){let pr=1;for(let j=1;j<p.length;j++){const sh=esh(p[j],p[j-1]);if(sh==null)return null;pr*=sh}return pr}
+function rankedPaths(x,y,k){const ps=findPaths(x,y,40),sp=strongest(x,y);if(sp&&!ps.some(p=>p.join()===sp.join()))ps.push(sp);
+ ps.sort((a,b)=>{const pa=prodOf(a),pb=prodOf(b);return (pb==null?-1:Math.abs(pb))-(pa==null?-1:Math.abs(pa))});return ps.slice(0,k)}
+function gapTxt(n){const r=ROW[n];if(!r)return'<span class="mut">no change</span>';if(r[7]==null)return `<span class="${cls(r[4])} small">max gap ${fmt(r[4])} (${esc(r[8])})</span>`;return `<span class="${cls(r[7])}">${pct(r[7])}</span>`}
+function eshq(child,parent,i){const l=D.eshp[NI[child]];if(!l)return null;const p=NI[parent];for(const e of l)if(e[0]===p)return e[1][i]==null?null:e[1][i]/1000;return null}
+function gapQ(n,i){const g=D.pg[n];if(!g)return'<span class="mut">no change</span>';const v=g[i];return v==null?'<span class="mut">–</span>':`<span class="${cls(v)}">${pct(v)}</span>`}
+let PATHS=null;
+function pathsQ(i){const {x,y,ps}=PATHS,WP=D.per.length-D.wsi;
+ const prodQ=(p,k)=>{let pr=1;for(let j=1;j<p.length;j++){const sh=eshq(p[j],p[j-1],k);if(sh==null)return null;pr*=sh}return pr};
+ const ord=ps.map(p=>[p,prodQ(p,i)]).sort((a,b)=>(b[1]==null?-1:Math.abs(b[1]))-(a[1]==null?-1:Math.abs(a[1])));
+ return ord.map(([p,prod],k)=>{const st=p.map((n,j)=>{let s='';if(j>0){const sh=eshq(n,p[j-1],i);s=sh==null?'<span class="mut small">share n/a (no gap this quarter)</span>':`<span class="small">${Math.round(sh*100)}% of its gap from ${esc(p[j-1])}</span>`}return `<span class="step">${j?'<span class="arrow">→</span>':''}${vlink(n)} ${gapQ(n,i)} ${s}</span>`}).join('<br>');
+  const series=[...Array(WP).keys()].map(q=>{const v=prodQ(p,q);return v==null?null:100*v});
+  return `<div class="path"><b>Path ${k+1}</b>${k===0&&ord.length>1?' <span class="small mut">(ordered by how much of the change they carry in this quarter)</span>':''}<br>${st}${p.length>1?`<div class="hint">${prod==null?'Share along this channel not available in this quarter.':`≈ <b>${Math.round(prod*100)}%</b> of ${esc(y)}'s change at ${esc(D.per[D.wsi+i])} travels along this channel (product of the link shares, approximate).`}</div>`+lineChart2(series,null,D.per.slice(D.wsi),'share of '+y+'\'s gap along this channel, %','',i):''}</div>`}).join('')}
+function pathHTML(x,y){
+ const ps=rankedPaths(x,y,6);
+ if(!ps.length){const rev=findPaths(y,x,1);return `<div class="card">${esc(x)} does not feed into ${esc(y)} through the loaded equations.${rev.length?` The reverse holds: ${rev[0].map(vlink).join(' → ')}.`:''}</div>`}
+ if(D.eshp&&Object.keys(D.eshp).length){const WP=D.per.length-D.wsi;PATHS={x,y,ps};
+  setTimeout(()=>{const sl=$('#csl');if(!sl)return;const f=()=>{$('#clab').textContent=D.per[D.wsi+(+sl.value)];$('#cbody').innerHTML=pathsQ(+sl.value)};sl.addEventListener('input',f);f()},0);
+  return `<div class="ctl" style="align-items:center"><span class="small mut">Quarter</span><input type="range" id="csl" min="0" max="${WP-1}" value="${WP-1}" style="flex:1;min-width:200px"><b id="clab"></b></div><div id="cbody"></div>`}
+ return ps.map((p,i)=>{let prod=1,ok=true;const st=p.map((n,j)=>{let s='';if(j>0){const sh=esh(n,p[j-1]);if(sh==null){ok=false;s='<span class="mut small">share n/a</span>'}else{prod*=sh;s=`<span class="small">${Math.round(sh*100)}% of its gap from ${esc(p[j-1])}</span>`}}return `<span class="step">${j?'<span class="arrow">→</span>':''}${vlink(n)} ${gapTxt(n)} ${s}</span>`}).join('<br>');
+  return `<div class="path"><b>Path ${i+1}</b>${i===0&&ps.length>1?' <span class="small mut">(paths ordered by how much of the change they carry)</span>':''}<br>${st}${ok&&p.length>1?`<div class="hint">≈ ${Math.round(prod*100)}% of ${esc(y)}'s change travels along this channel (product of the link shares, approximate).</div>`:''}</div>`}).join('')}
+function upHTML(x,depth){const xi=NI[x];const dist=new Map([[xi,0]]),nxt=new Map(),q=[xi];
+ while(q.length){const u=q.shift();if(dist.get(u)>=depth)continue;for(const p of D.par[u])if(!dist.has(p)){dist.set(p,dist.get(u)+1);nxt.set(p,u);q.push(p)}}
+ const rs=[...dist.keys()].filter(i=>i!==xi&&ROW[D.nodes[i]]).map(i=>[D.nodes[i],dist.get(i),D.nodes[nxt.get(i)]]);
+ [...dist.keys()].forEach(i=>{const a=D.afsh[i];if(a!=null&&Math.abs(a)>=.005)rs.push(['__AF__'+D.nodes[i],dist.get(i)+1,D.nodes[i],a])});
+ rs.sort((a,b)=>a[1]-b[1]||Math.abs(b[3]??esh(b[2],b[0])??0)-Math.abs(a[3]??esh(a[2],a[0])??0));
+ if(!D.par[xi].length)return `<div class="hint">${esc(x)} has no equation either — it is an assumption set directly by the scenario.</div>`;
+ if(!rs.length)return `<div class="hint">None of the variables driving ${esc(x)} (within ${depth} steps) differ between A and B.</div>`;
+ return `<div class="tw"><table><thead><tr><th>Driver</th><th class="n">Steps back</th><th>Feeds</th><th class="n">Gap at end %</th><th class="n">Share of that variable's gap</th></tr></thead><tbody>${rs.slice(0,300).map(r=>{if(r[0].startsWith('__AF__')){const t=r[2],af=D.afmap[t];return `<tr><td><i>add-factor</i> ${af?vlink(af):'<span class="small mut">(residual)</span>'}</td><td class="n">${r[1]}</td><td>${vlink(t)}</td><td class="n">${af?gapTxt(af):''}</td><td class="n"><b>${Math.round(r[3]*100)}%</b></td></tr>`}const sh=esh(r[2],r[0]);return `<tr><td>${vlink(r[0])}</td><td class="n">${r[1]}</td><td>${vlink(r[2])}</td><td class="n">${gapTxt(r[0])}</td><td class="n">${sh==null?'–':Math.round(sh*100)+'%'}</td></tr>`}).join('')}</tbody></table></div>`}
+function downHTML(x,depth){const xi=NI[x];if(xi==null)return'';
+ if(!CH[xi].length)return `<div class="card"><b>${esc(x)} is an end point of the model:</b> no other equation uses it, so a change in it does not flow anywhere. (A lag of itself in its own equation doesn't count.)</div><h2>What drives ${esc(x)} instead</h2>`+upHTML(x,depth);const dist=new Map([[xi,0]]),prev=new Map(),q=[xi];
+ while(q.length){const u=q.shift();if(dist.get(u)>=depth)continue;for(const v of CH[u])if(!dist.has(v)){dist.set(v,dist.get(u)+1);prev.set(v,u);q.push(v)}}
+ const rs=[...dist.keys()].filter(i=>i!==xi&&ROW[D.nodes[i]]).map(i=>[D.nodes[i],dist.get(i),D.nodes[prev.get(i)]]);
+ rs.sort((a,b)=>a[1]-b[1]||ROW[b[0]][3]-ROW[a[0]][3]);
+ if(!rs.length)return `<div class="hint">Nothing that ${esc(x)} feeds within ${depth} steps differs between scenarios.</div>`;
+ return `<div class="hint">${rs.length} variables within ${depth} steps of ${esc(x)} differ between A and B.</div><div class="tw"><table><thead><tr><th>Variable</th><th class="n">Steps</th><th>Via</th><th class="n">Gap at end %</th><th class="n">Share from via</th></tr></thead><tbody>${rs.slice(0,300).map(r=>{const sh=esh(r[0],r[2]);return `<tr><td>${vlink(r[0])}</td><td class="n">${r[1]}</td><td>${vlink(r[2])}</td><td class="n">${gapTxt(r[0])}</td><td class="n">${sh==null?'–':Math.round(sh*100)+'%'}</td></tr>`}).join('')}</tbody></table></div>`}
+(function(){
+ $('#t-path').innerHTML=`<div class="hint">Can X affect Y, and by how much? ${SERVE?'The equations between X and Y are re-solved with <b>only X changed</b>, which gives the exact effect.':'The channels below show, at each link, what share of the next variable\'s gap comes from the previous one. <b>For the exact effect</b>, run <code>python scenario_compare.py serve …</code> (or the <code>impact X Y</code> command), which re-solves the equations with only X changed.'}</div>
+ <div class="ctl"><input type="text" id="px" placeholder="X (e.g. FOIL)"><input type="text" id="py" placeholder="Y (optional)">${SERVE?'<select id="ps"><option value="">X moves as in scenario B</option><option value="1%">X +1%</option><option value="-1%">X −1%</option><option value="1">X +1 unit</option><option value="0.25">X +0.25 unit</option></select>':''}<select id="pd"><option value="2">2 steps</option><option value="3" selected>3 steps</option><option value="5">5 steps</option></select><button class="btn" id="pgo">Go</button></div><div id="pimp"></div><div id="pout"></div>`;
+ const go=()=>{const x=$('#px').value.trim().toUpperCase(),y=$('#py').value.trim().toUpperCase();$('#pimp').innerHTML='';
+  if(NI[x]==null){$('#pout').innerHTML=`<div class="card">${esc(x)} not found. ${sugg(x)}</div>`;return}
+  if(y&&NI[y]==null){$('#pout').innerHTML=`<div class="card">${esc(y)} not found. ${sugg(y)}</div>`;return}
+  $('#pout').innerHTML=y?'<h2>Channels</h2>'+pathHTML(x,y):`<h2>What ${esc(x)} feeds</h2>`+downHTML(x,+$('#pd').value);
+  if(SERVE)runImpact(x,y,$('#ps').value);else if(y&&staticImpact(x,y))$('#pimp').insertAdjacentHTML('afterbegin','<div class="hint">Exact effect from the Summary tab (precomputed for scenario shocks → key variables). For any other pair, use <code>serve</code>.</div>')};
+ $('#pgo').onclick=go;['px','py'].forEach(i=>$('#'+i).addEventListener('keydown',e=>{if(e.key==='Enter')go()}));
+})();
+function runImpact(x,y,shock){$('#pimp').innerHTML='<div class="hint">Re-solving the equations…</div>';
+ fetch(`/api/impact?x=${encodeURIComponent(x)}&y=${encodeURIComponent(y)}&shock=${encodeURIComponent(shock)}`).then(r=>r.json()).then(o=>renderImpact(o,x,y,shock))}
+function renderImpact(o,x,y,shock){
+  if(o.error){$('#pimp').innerHTML=`<div class="card">${esc(o.error)}</div>`;return}
+  if(o.none){$('#pimp').innerHTML=`<div class="card"><b>No.</b> ${esc(x)} cannot affect ${esc(y)}: no chain of equations links them.</div>`;return}
+  const what=shock?`a ${esc(shock)}${shock.endsWith('%')?'':' unit'} change in ${esc(x)}`:`${esc(x.startsWith('AF:')?'the '+afText(x.slice(3)):x)}'s change from A to B`,NP=o.per.length;
+  $('#pimp').innerHTML=`<div class="ctl" style="align-items:center"><span class="small mut">Quarter</span><input type="range" id="isl" min="0" max="${NP-1}" value="${NP-1}" style="flex:1;min-width:200px"><b id="ilab"></b></div><div id="ibody"></div>`;
+  const draw=()=>{const i=+$('#isl').value;$('#ilab').textContent=o.per[i];let h='';
+   if(y&&o.y){const v=o.y[i],g=o.gap?o.gap[i]:null,a=o.ya?o.ya[i]:null;
+    h+=`<div class="card"><b>Effect of ${what} on ${esc(y)}</b> at <b>${esc(o.per[i])}</b>: <b class="${cls(v)}">${fmt(v)}</b>${a?' ('+pct(100*v/Math.abs(a))+')':''}${!shock&&g?` = <b>${Math.round(100*v/g)}%</b> of ${esc(y)}'s gap (${fmt(g)})`:''}.${o.nodes!=null?` ${o.nodes} equations re-solved.`:''}${o.blocked&&o.blocked.length?` <span class="mut small">${o.blocked.length} variables in between have no evaluable equation and were held fixed.</span>`:''}</div>`;
+    h+=lineChart2(o.y,shock?null:o.gap,o.per,'Effect of '+(x.startsWith('AF:')?afText(x.slice(3)):x),'Total gap B−A',i);
+    if(!shock&&o.gap){const sh=o.y.map((v,k)=>o.gap[k]&&Math.abs(o.gap[k])>1e-9*Math.max(...o.gap.map(z=>Math.abs(z||0)))?100*v/o.gap[k]:null);h+=`<div class="small mut" style="margin-top:6px">Share of ${esc(y)}'s gap from ${esc(x)}, by quarter (%):</div>`+lineChart2(sh,null,o.per,'share of gap, %','',i)}}
+   else if(y&&!o.y)h+=`<div class="card">${esc(y)} has no evaluable equation, so the effect cannot be simulated.</div>`;
+   if(o.top&&o.top.length){const rs=o.top.slice().sort((a,b)=>Math.abs(b[2][i]||0)-Math.abs(a[2][i]||0)).slice(0,40);
+    h+=`<h2>${y?'Variables in between':'Most affected variables'} at ${esc(o.per[i])}</h2><div class="tw"><table><thead><tr><th>Variable</th><th class="n">Effect</th><th class="n">%</th><th class="n">Largest % (any quarter)</th></tr></thead><tbody>${rs.map(r=>{const m=r[2].reduce((s,p)=>p!=null&&Math.abs(p)>Math.abs(s)?p:s,0);return `<tr><td>${vlink(r[0])}</td><td class="n ${cls(r[1][i])}">${fmt(r[1][i])}</td><td class="n ${cls(r[2][i])}">${pct(r[2][i])}</td><td class="n mut">${pct(m)}</td></tr>`}).join('')}</tbody></table></div>`}
+   $('#ibody').innerHTML=h};
+  $('#isl').addEventListener('input',draw);draw()}
+function staticImpact(x,y){const S=D.summary;if(!S||!y||!S.attr[y])return false;
+ const ids=[x,'AF:'+x];let r=null;for(const id of ids){r=S.attr[y].rows.find(z=>z[0]===id);if(r){x=id;break}}if(!r)return false;
+ renderImpact({per:S.per,y:r[1],gap:S.attr[y].gap,ya:null,nodes:null,blocked:[],top:[]},x,y,'');return true}
+function lineChart2(a,b,per,la,lb,sel){const W=640,H=180,L=56,R=8,T=10,B=24,n=per.length;const vs=a.concat(b||[]).concat([0]).filter(v=>v!=null);let lo=Math.min(...vs),hi=Math.max(...vs);if(lo===hi)hi=lo+1;
+ const X=i=>L+(W-L-R)*(n>1?i/(n-1):.5),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));const pl=arr=>arr.map((v,i)=>v==null?'':(i&&arr[i-1]!=null?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1)).join('');
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:780px">${sel!=null?`<line x1="${X(sel)}" x2="${X(sel)}" y1="${T}" y2="${H-B}" stroke="var(--mut)" stroke-dasharray="3,3"/>${a[sel]!=null?`<circle cx="${X(sel)}" cy="${Y(a[sel])}" r="4" fill="var(--b)"/>`:''}`:''}<line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(hi)+8}" text-anchor="end">${fmt(hi)}</text><text x="${L-6}" y="${Y(lo)}" text-anchor="end">${fmt(lo)}</text><text x="${L}" y="${H-6}">${esc(per[0])}</text><text x="${W-R}" y="${H-6}" text-anchor="end">${esc(per[n-1])}</text>
+ ${b?`<path d="${pl(b)}" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="4,3"/>`:''}<path d="${pl(a)}" fill="none" stroke="var(--b)" stroke-width="2.5"/></svg><div class="small"><span style="color:var(--b)">━ ${esc(la)}</span>${b?` &nbsp; <span class="mut">╍ ${esc(lb)}</span>`:''}</div>`}
+document.addEventListener('click',e=>{const g=e.target.closest('g.mn');if(g)show(g.dataset.v)});
+function sugg(x){if(!x)return'';const m=D.nodes.filter(n=>n.includes(x)).slice(0,12);return m.length?'Did you mean: '+m.map(vlink).join(', '):''}
+
+// ---------- charts
+function lineChart(a,b,per,wsi){
+ const W=640,H=200,L=56,R=8,T=10,B=24,n=per.length;const vs=a.concat(b).filter(v=>v!=null);if(!vs.length)return'';
+ let lo=Math.min(...vs),hi=Math.max(...vs);if(lo===hi){lo-=1;hi+=1}const pad=(hi-lo)*.06;lo-=pad;hi+=pad;
+ const X=i=>L+(W-L-R)*(n>1?i/(n-1):.5),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+ const pl=arr=>{let d='',pen=false;arr.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1);pen=true});return d};
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img"><line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--line)"/>
+ ${wsi>0?`<line x1="${X(wsi)}" x2="${X(wsi)}" y1="${T}" y2="${H-B}" stroke="var(--line)" stroke-dasharray="3,3"/>`:''}
+ <text x="${L-6}" y="${Y(hi-pad)+4}" text-anchor="end">${fmt(hi-pad)}</text><text x="${L-6}" y="${Y(lo+pad)+4}" text-anchor="end">${fmt(lo+pad)}</text>
+ <text x="${L}" y="${H-6}">${esc(per[0])}</text>${wsi>0?`<text x="${X(wsi)}" y="${H-6}" text-anchor="middle">${esc(per[wsi])}</text>`:''}<text x="${W-R}" y="${H-6}" text-anchor="end">${esc(per[n-1])}</text>
+ <path d="${pl(a)}" fill="none" stroke="var(--a)" stroke-width="2"/><path d="${pl(b)}" fill="none" stroke="var(--b)" stroke-width="2" stroke-dasharray="5,3"/></svg>
+ <div class="small"><span style="color:var(--a)">━ A: ${esc(M.a)}</span> &nbsp; <span style="color:var(--b)">╍ B: ${esc(M.b)}</span></div>`}
+function barChart(vals,per,label){
+ const W=640,H=120,L=56,R=8,T=8,B=20,n=per.length;const vs=vals.filter(v=>v!=null);if(!vs.length)return'';
+ let lo=Math.min(0,...vs),hi=Math.max(0,...vs);if(lo===hi)hi=1;const X=i=>L+(W-L-R)*i/n,bw=Math.max(1,(W-L-R)/n-1),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>
+ ${vals.map((v,i)=>v==null?'':`<rect x="${X(i)}" width="${bw}" y="${Math.min(Y(v),Y(0))}" height="${Math.max(.5,Math.abs(Y(v)-Y(0)))}" fill="${v>=0?'var(--pos)':'var(--neg)'}" opacity=".8"><title>${esc(per[i])}: ${fmt(v)}</title></rect>`).join('')}
+ <text x="${L-6}" y="${Y(hi)+8}" text-anchor="end">${fmt(hi)}</text><text x="${L-6}" y="${Y(lo)}" text-anchor="end">${fmt(lo)}</text>
+ <text x="${L}" y="${H-4}">${esc(per[0])}</text><text x="${W-R}" y="${H-4}" text-anchor="end">${esc(per[n-1])}</text></svg><div class="small mut">${label}</div>`}
+
+// ---------- detail panel
+const hist=[];
+function show(n,noPush){
+ n=String(n).toUpperCase();
+ if(SERVE&&!(n in D.vals)){fetch('/api/detail?n='+encodeURIComponent(n)).then(r=>r.json()).then(o=>{D.vals[n]=o.error?null:o.vals;if(o.dec)D.dec[n]=o.dec;if(o.eqt)D.eqt[n]=o.eqt;if(o.why)D.why[n]=o.why;if(o.desc&&!ROW[n])D.desc[n]=o.desc;show(n,noPush)});return}
+ if(!noPush){hist.push(n)}
+ const r=ROW[n],v=D.vals[n],d=D.dec[n],eq=D.eqt[n],kind=r?r[9]:(M.has_eqs?(eq?'':'X'):'-');
+ let h=`<div class="dh"><div>${hist.length>1?'<button class="btn" id="bk">← Back</button> ':''}</div><button class="btn" id="cx">Close ✕</button></div>
+ <h2 style="margin-top:8px">${esc(n)} ${badge(r?r[9]:'',n)}</h2><div class="mut">${esc(desc(n))}</div>`;
+ if(r)h+=`<div class="kpis"><div class="kpi"><span class="mut small">gap at end (B−A)</span><b class="${cls(r[6])}">${fmt(r[6])}</b><span class="small ${cls(r[7])}">${pct(r[7])}</span></div><div class="kpi"><span class="mut small">largest gap</span><b class="${cls(r[4])}">${fmt(r[4])}</b><span class="small ${cls(r[5])}">${pct(r[5])}</span></div><div class="kpi"><span class="mut small">first differs</span><b>${esc(r[8])}</b></div><div class="kpi"><span class="mut small">score</span><b>${fmt(r[3])}</b></div></div>`;
+ else h+=`<div class="card">No difference between A and B in the window${(n in D.vals)?'':' (or series not in the data)'}.</div>`;
+ if(v){h+=lineChart(v[0],v[1],D.per,D.wsi);const df=v[0].map((x,i)=>x==null||v[1][i]==null?null:v[1][i]-x);h+=barChart(df,D.per,'Gap B − A by period')}
+ else if(r){const g=D.pg[n];if(g)h+=lineChart2(g,null,D.per.slice(D.wsi),'gap B − A, % of A','',null);
+  h+=`<div class="hint">The A and B paths are not embedded for this variable, only its gap (% of A) by quarter${D.eshp&&D.eshp[NI[n]]?' and, below, where it comes from':''}. For the full charts, build the report with <code>--embed all</code> or use <code>serve</code>.</div>`}
+ if(eq&&EXOG.has(n))h+=`<h2>Equation (switched off)</h2><pre class="eq">${esc(eq)}</pre><div class="card">The modeller set <b>${esc(n)}</b> exogenously, so this equation is not used: its whole gap is a scenario choice, and shocks to its inputs stop here.</div>`;
+ else if(ES[n]){const e=(D.eqdiff||[]).find(z=>z[0]===n);h+=`<h2>Equations</h2>`+eqPair(e)+`<div class="hint">${ES[n]==='changed'?'The formula differs between the scenarios. The effect of switching from A\'s equation to B\'s (together with its add-factor) is shown below as one line, <i>equation changed</i>. Each effect is averaged over A\'s and B\'s equation.':ES[n]==='only_a'?'B has no equation for it: B sets it directly. That switch is shown below as <i>equation dropped in B</i>.':'A has no equation for it: A sets it directly. B\'s formula is used for both, and the switch is shown as <i>equation added in B</i>.'}</div>`}
+ else if(eq){h+=`<h2>Equation</h2><pre class="eq">${esc(eq)}</pre>`;if(/\[[^\]]*\b(ar|ma|sar|sma)\s*\(/i.test(eq))h+=`<div class="hint">The [AR/MA …] part describes how the equation's error evolves. It is not dropped: the tool backs the error out of the data in each scenario, so the AR/MA process is already inside it. A change in an input moves ${esc(n)} through the formula, the error path stays as in scenario A, and a changed add-factor carries forward through the AR term exactly as in the model.</div>`;if(D.why[n])h+=`<div class="hint">${esc(D.why[n])}</div>`;if(D.afmap[n])h+=`<div class="hint">Add-factor series: ${vlink(D.afmap[n])} ${gapTxt(D.afmap[n])}</div>`}
+ else if(M.has_eqs)h+=`<div class="card">No equation for ${esc(n)} — it is an <b>assumption</b> (exogenous). Its path is set directly by the scenario.</div>`;
+ if(d&&d.err)h+=`<div class="card">Could not decompose: ${esc(d.err)}</div>`;
+ else if(d)h+=decHTML(n,d);
+ if(SERVE&&eq&&r)h+=`<p><button class="btn" id="atb2">Split ${esc(n)}'s gap across the scenario shocks</button></p><div id="atout"></div>`;
+ else if(r&&eq&&!D.dec[n]&&D.eshp[NI[n]]){h+=shareOnlyHTML(n)}
+ else if(r&&eq&&!D.dec[n]){const l=D.esh[NI[n]];if(l&&l.length){h+=`<h2>Why it changed</h2><div class="hint">Share of the change in its left-hand side coming from each driver:</div>`+l.slice().sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).map(e=>`${vlink(D.nodes[e[0]])} ${Math.round(e[1]*100)}%`).join(' · ')+(D.afsh[NI[n]]!=null?` · <i>add-factor</i> ${D.afmap[n]?vlink(D.afmap[n]):''} <b>${Math.round(D.afsh[NI[n]]*100)}%</b>`:'')}}
+ const ps=(D.par[NI[n]]||[]).map(i=>D.nodes[i]),cs=(CH[NI[n]]||[]).map(i=>D.nodes[i]);
+ if(ps.length)h+=`<h2>Drivers in its equation</h2><div>${ps.map(p=>`${vlink(p)} ${gapTxt(p)}`).join(' &nbsp;·&nbsp; ')}</div>`;
+ if(M.has_eqs&&NI[n]!=null&&cs.length)h+=`<div class="hint">Linked to ${D.reach[NI[n]].toLocaleString()} variables in total (directly or indirectly). See the Influence tab for how much they move.</div>`;
+ if(!cs.length&&M.has_eqs)h+=`<h2>Feeds into</h2><div class="hint">Nothing — no other equation uses ${esc(n)}. It is an end point of the model.</div>`;
+ if(cs.length){const cd=cs.filter(c=>ROW[c]),cn=cs.length-cd.length;h+=`<h2>Feeds into</h2><div class="hint">${cs.length} variable(s) use ${esc(n)} in their equations${cn?`; ${cn} of them do not differ`:''}.</div><div>${cd.sort((a,b)=>ROW[b][3]-ROW[a][3]).slice(0,60).map(c=>{const sh=esh(c,n);return `${vlink(c)} ${gapTxt(c)}${sh!=null?` <span class="small mut">(${Math.round(sh*100)}% from ${esc(n)})</span>`:''}`}).join(' &nbsp;·&nbsp; ')}</div>`}
+ const det=$('#det');det.innerHTML=h;det.classList.add('open');det.scrollTop=0;
+ $('#cx').onclick=()=>{det.classList.remove('open');hist.length=0};
+ const bk=$('#bk');if(bk)bk.onclick=()=>{hist.pop();show(hist[hist.length-1],true)};
+ const pb=$('#pb');if(pb)pb.onclick=()=>{$('#ptab').classList.toggle('hide')};
+ const sos=$('#sosl');if(sos){shareOnlyUpdate(n,+sos.value);sos.oninput=()=>shareOnlyUpdate(n,+sos.value)}
+ const dsl=$('#dsl');if(dsl){const dd=D.dec[n];decUpdate(n,dd,+dsl.value);dsl.oninput=()=>decUpdate(n,dd,+dsl.value)}
+ const at=$('#atb2');if(at)at.onclick=()=>{$('#atout').innerHTML='<div class="hint">Re-solving…</div>';fetch('/api/attr?y='+encodeURIComponent(n)).then(r=>r.json()).then(o=>{if(o.error){$('#atout').innerHTML=`<div class="card">${esc(o.error)}</div>`;return}
+  const i=o.iend,g=o.gap[i],mx=Math.max(1e-30,...o.rows.map(r=>Math.abs(r[3][i]||0)));let s=0;o.rows.forEach(r=>s+=r[3][i]||0);
+  $('#atout').innerHTML=`<div class="hint">Gap at ${esc(o.per[i])}: <b>${fmt(g)}</b>. Each line re-solves the model with only that shock switched from A to B.</div><table class="bars">${o.rows.map(r=>`<tr><td style="width:42%">${r[1]==='addfactor'?'add-factor of '+vlink(r[0])+(r[2]?' ('+esc(r[2])+')':''):vlink(r[0])}</td><td style="width:34%">${bar(r[3][i],mx)}</td><td class="n">${fmt(r[3][i])}</td><td class="n mut">${g?Math.round(100*r[3][i]/g)+'%':''}</td></tr>`).join('')}<tr><td><i>Interaction between shocks</i></td><td></td><td class="n">${fmt(g-s)}</td><td class="n mut">${g?Math.round(100*(g-s)/g)+'%':''}</td></tr></table>`})};
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#det').classList.remove('open');hist.length=0}});
+function bar(v,mx){v=v||0;const w=Math.min(100,100*Math.abs(v)/mx);return `<div style="display:flex"><div style="width:50%;display:flex;justify-content:flex-end">${v<0?`<div class="bar" style="width:${w}%;background:var(--neg)"></div>`:''}</div><div style="width:50%">${v>0?`<div class="bar" style="width:${w}%;background:var(--pos)"></div>`:''}</div></div>`}
+function decBars(n,d,i){
+ const g=d.gap[i];const rows=d.cols.map(c=>[c[0],c[1][i]]);
+ if(d.af)rows.push(['__AF__',d.af[i]]);
+ const mx=Math.max(1e-30,Math.abs(g||0),...rows.map(r=>Math.abs(r[1]||0)));
+ if(d.int&&Math.abs(d.int[i]||0)>1e-3*mx)rows.push(['__INT__',d.int[i]]);
+ const sh=v=>g&&Math.abs(g)>1e-12*mx?Math.round(100*(v||0)/g)+'%':'';
+ let h=`<table class="bars"><tr><td style="width:40%"><b>Gap B−A</b></td><td style="width:34%">${bar(g,mx)}</td><td class="n"><b>${fmt(g)}</b></td><td class="n mut">100%</td></tr>`;
+ h+=rows.map(r=>`<tr><td>${r[0]==='__AF__'?(ES[n]?`<i>${afWord(n)}</i> <span class="small mut">(formula + add-factor)</span>`:`<i>Add-factor</i> ${d.afn?vlink(d.afn):'<span class="small mut">(residual)</span>'}`):r[0]==='__INT__'?'<i>Interaction (non-linear)</i>':vlink(r[0])+' '+badge(ROW[r[0]]?ROW[r[0]][9]:'')}</td><td>${bar(r[1],mx)}</td><td class="n">${fmt(r[1])}</td><td class="n mut">${sh(r[1])}</td></tr>`).join('');
+ if(!d.cols.length&&!d.af)h+=`<tr><td colspan="4" class="mut">None of its inputs differ and its add-factor did not change${g?'':' — that is why it did not move'}.</td></tr>`;
+ return h+'</table>'}
+const PAL=['#2563eb','#0f9d58','#7a5af8','#c2185b','#00838f','#8d6e63','#5c6bc0'],AFC='#f59e0b';
+function decSeries(d){const top=d.cols.slice(0,6),rest=d.cols.slice(6),out=top.map((c,k)=>({name:c[0],v:c[1],c:PAL[k]}));
+ if(rest.length)out.push({name:`${rest.length} other input(s)`,v:d.gap.map((_,i)=>rest.reduce((s,c)=>s+(c[1][i]||0),0)),c:'#9aa4b2'});
+ if(d.af)out.push({name:(ES[d.n]?afWord(d.n):'Add-factor')+(d.afn?' '+d.afn:''),v:d.af,c:AFC});return out}
+function stackChart(d,sel){
+ const S=decSeries(d),n=d.gap.length,W=640,H=210,L=56,R=8,T=10,B=24;let lo=0,hi=0;
+ for(let i=0;i<n;i++){let p=0,m=0;S.forEach(s=>{const v=s.v[i]||0;if(v>0)p+=v;else m+=v});lo=Math.min(lo,m,d.gap[i]||0);hi=Math.max(hi,p,d.gap[i]||0)}if(lo===hi)hi=1;
+ const bw=(W-L-R)/n,X=i=>L+bw*i,Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo));let r='';
+ for(let i=0;i<n;i++){let p=0,m=0;S.forEach(s=>{const v=s.v[i]||0;if(!v)return;const y0=v>0?p:m,y1=y0+v;if(v>0)p=y1;else m=y1;r+=`<rect x="${X(i)+1}" width="${Math.max(1,bw-2)}" y="${Math.min(Y(y0),Y(y1))}" height="${Math.max(.5,Math.abs(Y(y1)-Y(y0)))}" fill="${s.c}"><title>${esc(D.per[i+D.wsi])} · ${esc(s.name)}: ${fmt(v)}</title></rect>`})}
+ const gl=d.gap.map((v,i)=>v==null?'':(i&&d.gap[i-1]!=null?'L':'M')+(X(i)+bw/2).toFixed(1)+','+Y(v).toFixed(1)).join('');
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%"><rect x="${X(sel)}" width="${bw}" y="${T}" height="${H-T-B}" fill="var(--hl)"/><line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>${r}<path d="${gl}" fill="none" stroke="var(--fg)" stroke-width="1.5"/>${d.gap.map((v,i)=>v==null?'':`<circle cx="${X(i)+bw/2}" cy="${Y(v)}" r="2" fill="var(--fg)"/>`).join('')}
+ <text x="${L-6}" y="${Y(hi)+8}" text-anchor="end">${fmt(hi)}</text><text x="${L-6}" y="${Y(lo)}" text-anchor="end">${fmt(lo)}</text><text x="${L}" y="${H-6}">${esc(D.per[D.wsi])}</text><text x="${W-R}" y="${H-6}" text-anchor="end">${esc(D.per[D.wsi+n-1])}</text></svg>
+ <div class="small">${S.map(s=>`<span style="white-space:nowrap;margin-right:10px"><span style="display:inline-block;width:10px;height:10px;background:${s.c};margin-right:4px"></span>${esc(s.name)}</span>`).join('')}<span style="white-space:nowrap">● ━ gap B−A</span></div>`}
+function shareChart(d,sel){
+ const n=d.gap.length,W=640,H=170,L=56,R=8,T=10,B=24,big=Math.max(1e-30,...d.gap.map(v=>Math.abs(v||0)));
+ const f=d.gap.map((g,i)=>g==null||Math.abs(g)<1e-3*big?null:Math.max(-1.5,Math.min(2.5,d.cols.reduce((s,c)=>s+(c[1][i]||0),0)/g)));
+ const a=d.af?d.gap.map((g,i)=>g==null||Math.abs(g)<1e-3*big?null:Math.max(-1.5,Math.min(2.5,(d.af[i]||0)/g))):null;
+ const vs=f.concat(a||[]).filter(v=>v!=null).concat([0,1]);const lo=Math.min(...vs),hi=Math.max(...vs);
+ const X=i=>L+(W-L-R)*(n>1?i/(n-1):.5),Y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo||1));const pl=arr=>arr.map((v,i)=>v==null?'':(i&&arr[i-1]!=null?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1)).join('');
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="${X(sel)}" x2="${X(sel)}" y1="${T}" y2="${H-B}" stroke="var(--mut)" stroke-dasharray="3,3"/>
+ <line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/><line x1="${L}" x2="${W-R}" y1="${Y(1)}" y2="${Y(1)}" stroke="var(--line)" stroke-dasharray="2,3"/>
+ <text x="${L-6}" y="${Y(1)+4}" text-anchor="end">100%</text><text x="${L-6}" y="${Y(0)+4}" text-anchor="end">0%</text><text x="${L}" y="${H-6}">${esc(D.per[D.wsi])}</text><text x="${W-R}" y="${H-6}" text-anchor="end">${esc(D.per[D.wsi+n-1])}</text>
+ <path d="${pl(f)}" fill="none" stroke="var(--a)" stroke-width="2"/>${a?`<path d="${pl(a)}" fill="none" stroke="${AFC}" stroke-width="2"/>`:''}</svg>
+ <div class="small"><span style="color:var(--a)">━ from ${ES[d.n]?'inputs':'formula'}</span>${a?` &nbsp; <span style="color:${AFC}">━ from ${ES[d.n]?afWord(d.n):'add-factor'}</span>`:''} &nbsp; <span class="mut">(share of the gap in each quarter; hidden where the gap is ~0)</span></div>`}
+function decHTML(n,d){
+ const i=d.iend,NP=d.gap.length;
+ let h=`<h2>Where the gap comes from</h2><div class="hint">Each input's part is the gap ${esc(n)} would have if <i>only</i> that input moved from A to B, with the equation re-solved through time, so effects that build up through its own lags are credited to the input that caused them. ${ES[n]?'Its equation differs between the scenarios: the effect of switching to B\'s equation (with its add-factor) is the <b>equation change</b> line; every effect is averaged over A\'s and B\'s equation, so inputs that only one of them uses still get their share.':'The equation is the same in both scenarios, so the rest comes from the <b>add-factor</b>.'}</div>
+ <div id="dcharts"></div>
+ <div class="ctl" style="align-items:center"><span class="small mut">Quarter</span><input type="range" id="dsl" min="0" max="${NP-1}" value="${i}" style="flex:1;min-width:180px"><b id="dlab"></b></div>
+ <div id="dsum" class="hint"></div><div id="dbars"></div>`;
+ if(d.cols.length||d.af){const ks=d.cols.slice(0,8);h+=`<p><button class="btn" id="pb">Show every quarter as a table</button></p><div id="ptab" class="hide tw"><table><thead><tr><th>Period</th><th class="n">Gap</th>${ks.map(k=>`<th class="n">${esc(k[0])}</th>`).join('')}${d.af?'<th class="n">Add-factor</th>':''}</tr></thead><tbody>${d.gap.map((v,k)=>`<tr><td>${esc(D.per[k+D.wsi])}</td><td class="n">${fmt(v)}</td>${ks.map(c=>`<td class="n ${cls(c[1][k])}">${fmt(c[1][k])}</td>`).join('')}${d.af?`<td class="n ${cls(d.af[k])}">${fmt(d.af[k])}</td>`:''}</tr>`).join('')}</tbody></table></div>`}
+ return h}
+function eqPair(e){if(!e)return'';const tk=a=>a.length?a.map(t=>t[1]===1?`<mark style="background:#fde68a;color:#111;border-radius:3px">${esc(t[0])}</mark>`:t[1]===2?`<span class="mut" title="Error-term options: not part of the comparison">${esc(t[0])}</span>`:esc(t[0])).join(''):'<span class="mut">(no equation: set directly by the scenario)</span>';
+ return `<div class="small mut">Scenario A</div><pre class="eq">${tk(e[2])}</pre><div class="small mut">Scenario B</div><pre class="eq">${tk(e[3])}</pre>`}
+function shareOnlyHTML(n){const NP=D.per.length-D.wsi;
+ return `<h2>Where the gap comes from</h2><div class="hint">Share of ${esc(n)}'s gap from each input and from its add-factor, quarter by quarter (each input switched from A to B on its own, equation re-solved through time).</div><div id="sochart"></div>
+ <div class="ctl" style="align-items:center"><span class="small mut">Quarter</span><input type="range" id="sosl" min="0" max="${NP-1}" value="${NP-1}" style="flex:1;min-width:180px"><b id="solab"></b></div><div id="sobars"></div>`}
+function shareOnlyUpdate(n,i){const ix=NI[n],l=D.eshp[ix]||[],af=D.afshp[ix],g=D.pg[n];
+ $('#solab').textContent=D.per[D.wsi+i];
+ const rows=l.map(e=>[D.nodes[e[0]],e[1][i]==null?null:e[1][i]/1000]);if(af)rows.push(['__AF__',af[i]==null?null:af[i]/1000]);
+ rows.sort((a,b)=>Math.abs(b[1]||0)-Math.abs(a[1]||0));const tot=rows.reduce((s,r)=>s+(r[1]||0),0),mx=Math.max(1,...rows.map(r=>Math.abs(r[1]||0)));
+ $('#sobars').innerHTML=`<div class="hint">Gap at ${esc(D.per[D.wsi+i])}: <b>${g&&g[i]!=null?pct(g[i]):'–'}</b> vs A.</div><table class="bars">${rows.map(r=>`<tr><td style="width:40%">${r[0]==='__AF__'?(ES[n]?`<i>${afWord(n)}</i> <span class="small mut">(formula + add-factor)</span>`:`<i>Add-factor</i> ${D.afmap[n]?vlink(D.afmap[n]):''}`):vlink(r[0])}</td><td style="width:34%">${bar(r[1]||0,mx)}</td><td class="n">${r[1]==null?'n/a':Math.round(100*r[1])+'%'}</td></tr>`).join('')}${Math.abs(1-tot)>=.005&&rows.some(r=>r[1]!=null)?`<tr><td><i>Interaction (non-linear)</i></td><td></td><td class="n">${Math.round(100*(1-tot))}%</td></tr>`:''}</table>`;
+ const NP=D.per.length-D.wsi,f=[...Array(NP).keys()].map(k=>{let s=0,ok=false;l.forEach(e=>{if(e[1][k]!=null){s+=e[1][k]/10;ok=true}});return ok?s:null}),a=af?af.map(v=>v==null?null:v/10):null;
+ $('#sochart').innerHTML=lineChart2(f,a,D.per.slice(D.wsi),'share from formula (inputs), %','share from add-factor, %',i)}
+function decUpdate(n,d,i){d.n=n;
+ $('#dlab').textContent=D.per[i+D.wsi];
+ const g=d.gap[i],fs=d.cols.reduce((s,c)=>s+(c[1][i]||0),0);
+ $('#dsum').innerHTML=g&&Math.abs(g)>1e-12?`At <b>${esc(D.per[i+D.wsi])}</b> the gap is <b>${fmt(g)}</b>: <b>${Math.round(100*fs/g)}%</b> from ${ES[n]?'the inputs':'the formula'}${d.af?`, <b>${Math.round(100*(d.af[i]||0)/g)}%</b> from the ${ES[n]?afWord(n):'add-factor'}`:''}.`:`At ${esc(D.per[i+D.wsi])} there is no gap.`;
+ $('#dbars').innerHTML=decBars(n,d,i);
+ if(d.cols.length||d.af)$('#dcharts').innerHTML=`<div class="small mut" style="margin-top:6px">Contribution of each input to the gap, by quarter (bars), and the gap itself (line):</div>`+stackChart(d,i)+`<div class="small mut" style="margin-top:6px">Share of the gap from ${ES[n]?'the inputs vs the equation change':'the formula vs the add-factor'}, by quarter:</div>`+shareChart(d,i)}
+tab(D.summary?'story':'sum');
+(function(){const o=M.open;if(!o||!o.tab||!$('#t-'+o.tab)||!document.querySelector('nav button[data-t="'+o.tab+'"]'))return;tab(o.tab);
+ if(o.tab==='imp'){const w={all:'3',concept:'4',key:'5'}[o.weight],iw=$('#iw'),ig=$('#ig'),iq=$('#iq');
+  if(iw&&w&&[...iw.options].some(x=>x.value===w))iw.value=w;
+  if(ig&&o.geo&&[...ig.options].some(x=>x.value===o.geo))ig.value=o.geo;
+  (ig||iw).dispatchEvent(new Event('input'))}})();
+</script></body></html>

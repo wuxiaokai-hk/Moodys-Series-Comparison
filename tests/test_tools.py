@@ -1,0 +1,122 @@
+"""Checks that the numbers stay the same: run both tools on the demos and test the key results.
+Run: python -m unittest discover -s tests"""
+import csv
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from collections import defaultdict
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+MACRO = os.path.join(ROOT, 'demos', 'macro')
+BANK = os.path.join(ROOT, 'demos', 'bank')
+DM = ['--a', os.path.join(MACRO, 'baseline.csv'), '--b', os.path.join(MACRO, 'alt_scenario.xlsx'),
+      '--eq', os.path.join(MACRO, 'equations.txt')]
+DB = ['--a', os.path.join(BANK, 'base.csv'), '--b', os.path.join(BANK, 'stress.csv'),
+      '--eq-a', os.path.join(BANK, 'equations_base.txt'), '--eq-b', os.path.join(BANK, 'equations_stress.txt')]
+
+
+def run(tool, *args):
+    r = subprocess.run([sys.executable, os.path.join(ROOT, tool)] + list(args), capture_output=True, text=True,
+                       cwd=ROOT)
+    if r.returncode != 0:
+        raise AssertionError('%s failed:\n%s' % (' '.join(args[:2]), r.stderr[-2000:]))
+    return r.stdout + r.stderr
+
+
+def model(args):
+    import argparse
+    from engine.build import build_model
+    ns = dict(a=None, b=None, eq=None, eq_a=None, eq_b=None, name_a=None, name_b=None, sheet=None, meta=None,
+              start=None, end=None, exog=None, af_suffix='_A', geo_sep='auto', tol=1e-6, quiet=True, target=None,
+              target_exog=False, area=None, adj_threshold=0.25, map_geo=False, map_boxes=40)
+    it = iter(args)
+    for k in it:
+        key = k.lstrip('-').replace('-', '_')
+        ns[key] = [next(it)]
+    return build_model(argparse.Namespace(**ns))[0]
+
+
+class Engine(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.M = model(DM)
+
+    def test_compiled_formulas_match_the_evaluator(self):
+        from engine.formulas import compile_expr, evaluate
+        M = self.M
+        get = M._getter('a')
+        n = 0
+        for eq in M.eqs.values():
+            if not eq.evaluable:
+                continue
+            for node in (eq.rhs, eq.lhs):
+                f = compile_expr(node, M.ppy)
+                self.assertIsNotNone(f)
+                for t in range(M.ws, M.we + 1):
+                    x, y = evaluate(node, get, t, t, M.ppy)[0], f(get, t)
+                    self.assertTrue(x == y or (x != x and y != y), (eq.target, t, x, y))
+                    n += 1
+        self.assertGreater(n, 10000)
+
+    def test_solver_gives_back_scenario_a(self):
+        M = self.M
+        nodes = [n for n in M.eqs if M.eqs[n].evaluable]
+        sim = M.simulate(nodes)
+        worst = max(abs(sim[n][t] - M.series(n, 'a')[t]) / (1 + abs(M.series(n, 'a')[t]))
+                    for n in nodes for t in range(M.ws, M.we + 1) if sim[n][t] == sim[n][t])
+        self.assertLess(worst, 1e-9)
+
+    def test_attribution_of_us_gdp(self):
+        res, joint, gap = self.M.attribute('FGDP$.IUSA')
+        by = {s: v[-1] for k, s, v in res}
+        self.assertAlmostEqual(gap[-1], -296.561, places=2)
+        self.assertAlmostEqual(by['FC$.IUSA'], -292.83, places=1)     # the consumption add-factor
+        self.assertAlmostEqual(by['FOIL'], -3.70, places=1)
+
+
+class ScenarioCompare(unittest.TestCase):
+    def test_terminal_commands(self):
+        out = run('scenario_compare.py', 'attribute', 'FGDP$.IUSA', *DM)
+        self.assertIn('99% -292.8', out)
+        out = run('scenario_compare.py', 'explain', 'FGDP$.IUSA', *DM)
+        self.assertIn('FGDP$.IUSA', out)
+        out = run('scenario_compare.py', 'attribute', 'CET1', *DB)
+        self.assertIn('equation dropped in B: OPEX', out)
+
+    def test_reports_are_written(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, args in (('macro', DM), ('bank', DB)):
+                p = os.path.join(d, name + '.html')
+                run('scenario_compare.py', 'report', *args, '-o', p, '--quiet')
+                html = open(p, encoding='utf-8').read()
+                self.assertGreater(len(html), 100000)
+                self.assertIn('const D=', html)
+
+
+class ImpactExplain(unittest.TestCase):
+    def test_contributions_add_up(self):
+        with tempfile.TemporaryDirectory() as d:
+            c = os.path.join(d, 'c.csv')
+            run('impact_explain.py', 'report', *DM, '--drivers', 'FOIL, FRFED, FC$.IUSA_A, FHPI.ICA_A',
+                '--results', 'FGDP$.IUSA, FHPI.*', '-o', os.path.join(d, 'p.html'), '--csv', c, '--quiet')
+            parts, total = defaultdict(float), {}
+            with open(c, newline='') as f:
+                rows = list(csv.DictReader(f))
+            for r in rows:
+                v = float(r['B - A'] or 0)
+                if r['part'] == 'total (B - A)':
+                    total[(r['result'], r['period'])] = v
+                else:
+                    parts[(r['result'], r['period'])] += v
+                if r['result'] == 'FGDP$.IUSA' and r['period'] == '2030Q4' and r['part'] == 'add-factor on FC$.IUSA':
+                    self.assertAlmostEqual(v, -292.83, places=1)
+            self.assertGreater(len(total), 500)
+            for k, g in total.items():
+                self.assertAlmostEqual(parts[k], g, delta=2e-5 * (1 + abs(g)), msg=k)   # the CSV keeps 6 digits
+
+
+if __name__ == '__main__':
+    unittest.main()

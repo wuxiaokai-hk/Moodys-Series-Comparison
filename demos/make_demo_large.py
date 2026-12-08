@@ -1,8 +1,8 @@
 """Large vendor-style test model: a US national block plus 51 states, about 20,000 series.
 
-    python make_demo_large.py demo_large
-    python scenario_compare.py report --a demo_large/baseline.csv --b demo_large/alt_scenario.csv \
-           --eq demo_large/equations.txt -o demo_large_report.html
+    python demos/make_demo_large.py demos/large
+    python scenario_compare.py report --a demos/large/baseline.csv --b demos/large/alt_scenario.csv \
+           --eq demos/large/equations.txt -o demo_large_report.html
 
 National: prices (40 items), rates (20), output and employment by sector (60), income (40), housing (30).
 Each state: population by age (inputs), employment and output by sector, income, housing, retail and 150

@@ -11,12 +11,13 @@ import random
 import sys
 import zipfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import scenario_compare as sc  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from engine.equations import parse_equation_line  # noqa: E402
+from engine.formulas import evaluate  # noqa: E402
 
 N_GEO = int(sys.argv[1]) if len(sys.argv) > 1 else 50
 N_FILL = int(sys.argv[2]) if len(sys.argv) > 2 else 800
-OUT = sys.argv[3] if len(sys.argv) > 3 else 'demo'
+OUT = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(os.path.abspath(__file__)), 'macro')
 STYLE = sys.argv[4] if len(sys.argv) > 4 else 'dot'   # 'dot': FGDP$.IUSA   'underscore': FGDP$_IUSA
 
 
@@ -77,7 +78,7 @@ for g in geos:
         eqs.append((txt.format(g=g), kind))
 parsed = []
 for txt, kind in eqs:
-    e = sc.parse_equation_line(txt, 'demo')
+    e = parse_equation_line(txt, 'demo')
     assert e and e.evaluable, txt
     parsed.append((e, kind))
 
@@ -143,7 +144,7 @@ def simulate(shock):
                 if e.target.startswith('FYPC$'):
                     y[t] = d['FYPDPI$.' + e.target.split('.')[1]][t] / d['FPOP.' + e.target.split('.')[1]][t]
                 continue
-            r = sc.evaluate(e.rhs, get, t, t, 4)[0]
+            r = evaluate(e.rhs, get, t, t, 4)[0]
             u = resid[e.target][t]
             if k == 'dlog':
                 y[t] = y[t - 1] * math.exp(r + u)
