@@ -169,8 +169,27 @@ def explain(M, driver_tokens, result_tokens, hold=True, say=lambda m: None):
     rng = range(M.ws, M.we + 1)
     anc = {y: M.ancestors(y) | {y} for y in R}
     ANC = set().union(*anc.values())
-    nodes = [n for n in ANC if _ev(M, n)]
-    say('Solving %d equations for %d result(s) and %d driver(s) ...' % (len(nodes), len(R), len(D)))
+    held = {d['base']: M.series(d['base'], 'a') for d in D if d['kind'] == 'var'} if hold else {}
+
+    def reach(b, stop):
+        """What driver b can move, towards the results: downstream of b inside ANC, not passing
+        through `stop` (drivers held fixed)."""
+        seen, q = {b}, [b]
+        while q:
+            u = q.pop()
+            for v in M.children.get(u, ()):
+                if v not in seen and v in ANC and v not in stop:
+                    seen.add(v)
+                    q.append(v)
+        return seen
+
+    # only what the drivers can reach needs solving; the rest stays at its scenario-A data
+    U = set()
+    for d in D:
+        U |= reach(d['base'], ())
+    nodes = [n for n in U if _ev(M, n)]
+    say('Solving %d equations (of %d upstream of the results) for %d result(s) and %d driver(s) ...'
+        % (len(nodes), sum(1 for n in ANC if _ev(M, n)), len(R), len(D)))
     base = M.simulate(nodes)
 
     def path(sim, y):
@@ -182,7 +201,6 @@ def explain(M, driver_tokens, result_tokens, hold=True, say=lambda m: None):
         return s
 
     by = {y: path(base, y) for y in R}
-    held = {d['base']: M.series(d['base'], 'a') for d in D if d['kind'] == 'var'} if hold else {}
     contrib = {y: [] for y in R}
 
     def run(d, free=None):
@@ -190,15 +208,16 @@ def explain(M, driver_tokens, result_tokens, hold=True, say=lambda m: None):
         itself a driver: on its own slide it must move)."""
         b = d['base']
         ov = {k: v for k, v in held.items() if k != b and k != free}
+        sub = reach(b, ov)
         if d['kind'] == 'var':
-            sub = M.descendants(b) & ANC
             ov[b] = M.series(b, 'b')
             return M.simulate([n for n in sub if _ev(M, n) and n not in ov], override=ov)
-        sub = (M.descendants(b) | {b}) & ANC
         return M.simulate([n for n in sub if _ev(M, n) and n not in ov], override=ov, resid_b={b})
 
+    say('  base run: %.1fs' % (time.time() - t0))
     for i, d in enumerate(D):
         b = d['base']
+        t1 = time.time()
         try:
             sim = run(d)
         except sc.EvalError as e:
@@ -216,6 +235,7 @@ def explain(M, driver_tokens, result_tokens, hold=True, say=lambda m: None):
                     s2 = {}
             yy = path(s2, y)
             contrib[y].append([yy[t] - by[y][t] for t in rng])
+        say('  %s: %.1fs' % (d['label'], time.time() - t1))
         d['up'] = [y for y in R if (b in anc[y] and b != y) or (d['kind'] == 'af' and b in anc[y])]
     ov = {d['base']: M.series(d['base'], 'b') for d in D if d['kind'] == 'var'}
     rb = {d['base'] for d in D if d['kind'] == 'af'}
