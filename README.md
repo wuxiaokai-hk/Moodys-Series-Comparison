@@ -4,7 +4,7 @@ Two tools for EViews-style macro models (any vendor or in-house), working on ~20
 
 | Tool | Question it answers | Guide |
 |---|---|---|
-| `scenario_app.py` | All of it in one page: upload A, B and the equations in your browser; see the main differences, ask why results moved, download CSV, slides or the full report. | [docs/app.md](docs/app.md) |
+| `scenario_app.py` | All of it in one page: upload A, B and the equations in your browser, then choose: compare, look up a variable, why results moved, what a driver moves, or the full report. Everything downloads. | [docs/app.md](docs/app.md) |
 | `scenario_compare.py` | What changed between scenario A and B, where does each variable's gap come from, which shocks matter? Interactive report, local server, terminal commands. | [docs/scenario_compare.md](docs/scenario_compare.md) |
 | `impact_explain.py` | For the results I choose, how much of the change comes from each driver I choose? One slide per result. | [docs/impact_explain.md](docs/impact_explain.md) |
 

@@ -14,13 +14,16 @@ Drop or choose the files:
 
 *More options*: separate equations for A and B (when B changes equations), a descriptions CSV, a list of variables set by the modeller, names for A and B, the window, the XLSX sheet, the add-factor suffix, the geography separator, and "keep only" (a geography code or wildcard: only those variables and what feeds them). Then press **Load**.
 
-## 2 · Main differences
-- **Ranking** of every series that differs, by score (largest gap ÷ the series' typical quarter-to-quarter move, so different units compare). Search by name or description, filter by type and geography. *Download CSV* gives every series that matches the filters.
-- **Where B starts**: the scenario's own changes (assumptions, add-factors, changed equations). Everything else moves because of these.
-- Click a variable: its equation, A and B over time, and **where its gap comes from**: each input's effect if only it moved from A to B, and the add-factor. *Download CSV* gives the paths and the split. **Why did it move?** jumps to tab 3 with this variable as the result and every scenario shock upstream as drivers.
+## After loading: choose what to do
 
-## 3 · Why did it move
-Type the drivers and the results (names, wildcards, geography codes; add-factors as `FC$.IUSA_A` or `AF:FC$.IUSA`), or press **Drivers = every scenario shock upstream of these results**. One slide per result: stacked bars per period for each driver, others, and the total B − A line. Downloads: the numbers as CSV, and the slides as an HTML page that opens on its own. The method is in [impact_explain.md](impact_explain.md).
+Loading only reads the files. Then a start page asks what you want, and only that is worked out:
 
-## 4 · Full report
-Builds the complete scenario_compare report (summary, decompositions, importance, layers and maps, influence) and downloads it as one HTML file to keep or share. About a minute on a 20,000-series model.
+| Choice | What you get |
+|---|---|
+| **Compare the scenarios** | The ranking of every series that differs (score = largest gap ÷ the series' typical quarter-to-quarter move, so different units compare), with search and filters by type and geography, and **where B starts**: the scenario's own changes (assumptions, add-factors, changed equations). Click any row for its details. *Download CSV* gives every series that matches the filters. |
+| **Look up a variable** | One variable: its equation, A and B over time, and where its gap comes from (each input's effect if only it moved from A to B, and the add-factor). *Download CSV*. **Why did it move?** jumps to the next choice with this variable as the result and every scenario shock upstream as drivers. |
+| **Why did these results move?** | Type the drivers and the results (names, wildcards, geography codes; add-factors as `FC$.IUSA_A` or `AF:FC$.IUSA`), or press **Drivers = every scenario shock upstream of these results**. One slide per result: each driver's contribution per period, others, and the total B − A. Downloads: CSV, and the slides as a page that opens on its own. Method: [impact_explain.md](impact_explain.md). |
+| **What does a driver move?** | One variable or add-factor, changed as in scenario B or by a shock (+1%, −1%, +1 unit, or any other): everything downstream is re-solved, and you get how many variables move and the ones that move most, by how much and when. *Download CSV*. |
+| **The full report** | The complete scenario_compare report (summary, decompositions, importance, layers and maps, influence) as one HTML file to keep or share. About a minute on a 20,000-series model. |
+
+The tabs at the top go to any of these at any time; **⌂ Start** brings the choices back. Without equations you can still compare and look up variables.

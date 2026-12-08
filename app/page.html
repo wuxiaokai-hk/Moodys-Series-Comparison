@@ -50,6 +50,12 @@ pre.eq{white-space:pre-wrap;word-break:break-word;background:var(--card);border:
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px}
 .sgrid .slide{border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
 .lead{margin:6px 0 10px;line-height:1.6}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;margin-top:10px}
+.task{border:1px solid var(--line);border-radius:12px;padding:16px 18px;cursor:pointer;background:var(--bg);transition:border-color .15s,box-shadow .15s}
+.task:hover{border-color:var(--a);box-shadow:0 4px 16px rgba(37,99,235,.12)}
+.task h3{margin:0 0 4px;font-size:16px}.task p{margin:0 0 10px;color:var(--mut)}.task .ex{font-size:12.5px;color:var(--mut)}
+.task.off{opacity:.45;cursor:default;box-shadow:none;border-color:var(--line)}
+.task input{margin-top:6px;width:100%}
 #status{position:fixed;right:16px;bottom:16px;max-width:520px;background:var(--fg);color:var(--bg);border-radius:10px;padding:10px 14px;font-size:12.5px;display:none;z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 #status .spin{display:inline-block;width:10px;height:10px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;margin-right:7px}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -57,7 +63,7 @@ pre.eq{white-space:pre-wrap;word-break:break-word;background:var(--card);border:
 #tip td{padding:1px 6px;border:0}
 </style></head><body>
 <header><h1>Scenario app</h1><div class="mut small" id="sub">Upload two scenarios and the equations. Everything runs on this computer.</div>
-<nav><button data-t="files" class="on">1 · Files</button><button data-t="diff" disabled>2 · Main differences</button><button data-t="why" disabled>3 · Why did it move</button><button data-t="rep" disabled>4 · Full report</button></nav></header>
+<nav><button data-t="files" class="on">Files</button><button data-t="home" disabled>⌂ Start</button><button data-t="diff" disabled>Compare</button><button data-t="var" disabled>A variable</button><button data-t="why" disabled>Why did results move</button><button data-t="drv" disabled>What a driver moves</button><button data-t="rep" disabled>Full report</button></nav></header>
 <main>
 <!-- ============ 1. files -->
 <section id="t-files">
@@ -92,7 +98,20 @@ pre.eq{white-space:pre-wrap;word-break:break-word;background:var(--card);border:
  <div class="bar" style="margin-top:14px"><button class="btn pri" id="load">Load →</button><span id="loadmsg" class="mut"></span></div>
  <div id="sum"></div>
 </section>
-<!-- ============ 2. differences -->
+<!-- ============ start: choose what to do -->
+<section id="t-home" hidden>
+ <div id="homesum" class="card"></div>
+ <h2>What do you want to do?</h2>
+ <div class="cards">
+  <div class="task" data-go="diff"><h3>Compare the scenarios</h3><p>What changed most between A and B, and what the scenario itself changed (assumptions, add-factors, equations).</p><div class="ex">A ranking you can search and filter, then any variable's details. Download as CSV.</div></div>
+  <div class="task" data-go="var"><h3>Look up a variable</h3><p>One variable: its equation, A and B over time, and where its gap comes from (each input and the add-factor).</p><input type="text" id="h-var" list="names" placeholder="name, e.g. FGDP$.IUSA" onclick="event.stopPropagation()"></div>
+  <div class="task need-eq" data-go="why"><h3>Why did these results move?</h3><p>Pick drivers and results: how much of each result's change comes from each driver. One slide per result.</p><div class="ex">Or let it list every scenario shock behind your results.</div></div>
+  <div class="task need-eq" data-go="drv"><h3>What does a driver move?</h3><p>One variable (or add-factor): change it as in scenario B, or by +1% / +1 unit, and see everything it moves, how much and when.</p><input type="text" id="h-drv" list="names" placeholder="name, e.g. FOIL" onclick="event.stopPropagation()"></div>
+  <div class="task" data-go="rep"><h3>The full report</h3><p>Everything in one HTML file to keep or share: summary, every decomposition, importance of each shock, maps, influence.</p><div class="ex">About a minute on a 20,000-series model.</div></div>
+ </div>
+</section>
+<datalist id="names"></datalist>
+<!-- ============ compare -->
 <section id="t-diff" hidden>
  <div id="sumline" class="card"></div>
  <div class="two">
@@ -104,11 +123,22 @@ pre.eq{white-space:pre-wrap;word-break:break-word;background:var(--card);border:
     <button class="btn" id="topcsv" title="Every differing series that matches the filters">Download CSV</button></div>
    <div class="mut small" id="topinfo"></div>
    <div class="tw" id="toptab"></div>
-   <h3>Where B starts</h3><div class="mut small">The scenario's own changes: assumptions, add-factors, changed equations. Everything else moves because of these.</div>
-   <div class="tw" id="shocks" style="max-height:300px"></div>
   </div>
-  <div id="detail"><div class="card mut">Click a variable on the left to see its paths and where its gap comes from.</div></div>
+  <div><h3>Where B starts</h3><div class="mut small">The scenario's own changes: assumptions, add-factors, changed equations. Everything else moves because of these. Click any row for details.</div>
+   <div class="tw" id="shocks"><div class="mut small" style="padding:8px">Working it out …</div></div></div>
  </div>
+</section>
+<!-- ============ one variable -->
+<section id="t-var" hidden>
+ <div class="bar"><input type="text" id="v-name" list="names" placeholder="variable name" style="min-width:260px"><button class="btn pri" id="v-go">Show</button><a href="#" id="v-back" class="small" hidden>← back to the comparison</a></div>
+ <div id="detail" style="max-width:900px"><div class="card mut">Type a variable, or click one in the comparison.</div></div>
+</section>
+<!-- ============ one driver -->
+<section id="t-drv" hidden>
+ <div class="bar"><input type="text" id="d-x" list="names" placeholder="driver, e.g. FOIL or FC$.IUSA_A" style="min-width:260px">
+  <select id="d-shock"><option value="">changed as in scenario B</option><option value="1%">+1%</option><option value="-1%">−1%</option><option value="1">+1 unit</option><option value="-1">−1 unit</option><option value="custom">other shock …</option></select>
+  <input type="text" id="d-custom" placeholder="e.g. 0.25 or 5%" style="width:110px" hidden><button class="btn pri" id="d-go">Run</button><button class="btn" id="d-csv">Download CSV</button></div>
+ <div id="d-out"><div class="card mut small">Re-solves every equation downstream of the driver with only it changed. An add-factor series (or an equation driven by its add-factor) is changed through its add-factor. For the contribution of several drivers to chosen results, use “Why did results move”.</div></div>
 </section>
 <!-- ============ 3. why -->
 <section id="t-why" hidden>
@@ -151,7 +181,9 @@ const pct=v=>v==null?'–':(v>0?'+':'')+(Math.abs(v)>=10?v.toFixed(1):v.toFixed(
 const sh=v=>v==null?'':Math.round(v*100)+'%';
 // ---------- tabs
 $$('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
-function tab(t){$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['files','diff','why','rep'].forEach(x=>$('#t-'+x).hidden=x!==t);if(t==='why'&&WHY)drawWhy()}
+let TOPDONE=false,FROMCMP=false;
+function tab(t){$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['files','home','diff','var','why','drv','rep'].forEach(x=>$('#t-'+x).hidden=x!==t);
+ if(t==='why'&&WHY)drawWhy();if(t==='diff'&&!TOPDONE){TOPDONE=true;loadTop().then(loadShocks)}scrollTo(0,0)}
 // ---------- talking to the app
 async function api(path,opt){const r=await fetch(path,opt);if(!r.ok)throw new Error(r.status+' '+r.statusText);return r.json()}
 const post=(path,obj)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj||{})});
@@ -176,15 +208,19 @@ $('#load').onclick=async()=>{const o={};['name_a','name_b','start','end','sheet'
  try{const s=await post('/api/load',o);if(s.error){$('#loadmsg').innerHTML='<span class="warn">'+esc(s.error)+'</span>';return}
   SUM=s;$('#loadmsg').textContent=`Loaded in ${((performance.now()-t)/1000).toFixed(1)}s.`;afterLoad()}
  catch(e){$('#loadmsg').innerHTML='<span class="warn">'+esc(e.message)+'</span>'}finally{$('#load').disabled=false;busy(false)}};
-function afterLoad(){const s=SUM;$$('nav button').forEach(b=>b.disabled=false);if(!s.has_eqs){$('nav button[data-t=why]').disabled=true}
+function afterLoad(){const s=SUM;TOPDONE=false;WHY=null;$('#whyout').hidden=true;$$('nav button').forEach(b=>b.disabled=false);
+ if(!s.has_eqs){['why','drv'].forEach(t=>$('nav button[data-t='+t+']').disabled=true);$$('.need-eq').forEach(c=>c.classList.add('off'))}else $$('.need-eq').forEach(c=>c.classList.remove('off'));
+ api('/api/names').then(d=>{if(d.names)$('#names').innerHTML=d.names.map(n=>'<option value="'+esc(n)+'">').join('')});
  $('#sub').textContent=`${s.b} vs ${s.a} · window ${s.window[0]} – ${s.window[1]}`;
- const line=`<b>${esc(s.b)}</b> vs <b>${esc(s.a)}</b>, window ${esc(s.window[0])} – ${esc(s.window[1])}: <b>${s.differ.toLocaleString()}</b> of ${s.series.toLocaleString()} series differ. `+(s.has_eqs?`${s.eqs.toLocaleString()} equations, ${s.evaluable.toLocaleString()} can be computed. The scenario itself changes <b>${s.nshocks.toLocaleString()}</b> things (assumptions, add-factors, equations); everything else moves because of them.`:'No equations: you get the differences, but not why.');
- $('#sum').innerHTML='<div class="card">'+line+' <a href="#" id="todiff">See the main differences →</a></div>';$('#todiff').onclick=e=>{e.preventDefault();tab('diff')};
- $('#sumline').innerHTML=line;
+ const line=`<b>${esc(s.b)}</b> vs <b>${esc(s.a)}</b>, window ${esc(s.window[0])} – ${esc(s.window[1])}: <b>${s.differ.toLocaleString()}</b> of ${s.series.toLocaleString()} series differ. `+(s.has_eqs?`${s.eqs.toLocaleString()} equations, ${s.evaluable.toLocaleString()} can be computed.`:'No equations were loaded: you can compare and look up variables, but not ask why.');
+ $('#sum').innerHTML='<div class="card">'+line+' <a href="#" id="tohome">Choose what to do →</a></div>';$('#tohome').onclick=e=>{e.preventDefault();tab('home')};
+ $('#sumline').innerHTML=line;$('#homesum').innerHTML=line;
  $('#f-type').innerHTML='<option value="">all types</option>'+Object.entries(s.kinds).filter(([k,v])=>v).map(([k,v])=>`<option value="${k}">${k} · ${esc(v)}</option>`).join('');
  $('#f-geo').innerHTML='<option value="">all geographies</option>'+s.geos.map(g=>`<option>${esc(g)}</option>`).join('');$('#f-geo').hidden=!s.geos.length;
- $('#shocks').innerHTML='<table><thead><tr><th>Variable</th><th>Type</th><th>Starts</th><th class="n">Largest gap</th><th class="n">%</th></tr></thead><tbody>'+s.shocks.map(r=>`<tr class="cl" data-v="${esc(r[0])}"><td><b>${esc(r[0])}</b><div class="small mut">${esc(r[1])}</div></td><td><span class="tag ${r[2]}" title="${esc(r[3])}">${r[2]}</span></td><td>${esc(r[4])}</td><td class="n">${fmt(r[5])}</td><td class="n">${pct(r[6])}</td></tr>`).join('')+'</tbody></table>'+(s.nshocks>s.shocks.length?`<div class="small mut" style="padding:6px">${s.nshocks-s.shocks.length} more in the CSV (type X, F, A, Q).</div>`:'');
- loadTop();tab('diff')}
+ tab('home')}
+async function loadShocks(){if(!SUM.has_eqs){$('#shocks').innerHTML='<div class="mut small" style="padding:8px">Needs the equations.</div>';return}
+ const s=await api('/api/shocks');if(s.error){$('#shocks').innerHTML='<div class="warn small" style="padding:8px">'+esc(s.error)+'</div>';return}
+ $('#shocks').innerHTML='<table><thead><tr><th>Variable</th><th>Type</th><th>Starts</th><th class="n">Largest gap</th><th class="n">%</th></tr></thead><tbody>'+s.shocks.map(r=>`<tr class="cl" data-v="${esc(r[0])}"><td><b>${esc(r[0])}</b><div class="small mut">${esc(r[1])}</div></td><td><span class="tag ${r[2]}" title="${esc(r[3])}">${r[2]}</span></td><td>${esc(r[4])}</td><td class="n">${fmt(r[5])}</td><td class="n">${pct(r[6])}</td></tr>`).join('')+'</tbody></table>'+(s.nshocks>s.shocks.length?`<div class="small mut" style="padding:6px">${s.nshocks-s.shocks.length} more in the CSV (type X, F, A, Q).</div>`:'')}
 // ---------- 2. differences
 let tmr=null;['#f-match','#f-type','#f-geo','#f-n'].forEach(s=>$(s).addEventListener(s==='#f-match'?'input':'change',()=>{clearTimeout(tmr);tmr=setTimeout(loadTop,250)}));
 const filt=()=>`match=${encodeURIComponent($('#f-match').value)}&type=${$('#f-type').value}&geo=${encodeURIComponent($('#f-geo').value)}`;
@@ -193,8 +229,27 @@ async function loadTop(){const d=await api('/api/top?'+filt()+'&n='+$('#f-n').va
  $('#toptab').innerHTML='<table><thead><tr><th>Series</th><th>Type</th><th class="n">Score</th><th class="n">Largest gap</th><th class="n">%</th><th class="n">End %</th><th>Starts</th><th class="n" title="share of the gap at the end explained by the formula / by the add-factor">Formula / add-f.</th></tr></thead><tbody>'+
   d.rows.map(r=>`<tr class="cl${VAR&&VAR.n===r[0]?' sel':''}" data-v="${esc(r[0])}"><td><b>${esc(r[0])}</b><div class="small mut">${esc(r[1])}</div></td><td><span class="tag ${r[3]}" title="${esc(SUM.kinds[r[3]]||'')}">${r[3]}</span></td><td class="n">${num(r[4])}</td><td class="n">${fmt(r[5])}<div class="small mut">${esc(r[6])}</div></td><td class="n">${pct(r[7])}</td><td class="n">${pct(r[8])}</td><td>${esc(r[9])}</td><td class="n">${r[10]==null?'':sh(r[10])+' / '+sh(r[11])}</td></tr>`).join('')+'</tbody></table>'}
 $('#topcsv').onclick=()=>download('/api/top.csv?'+filt(),null,'main_differences.csv');
-['#toptab','#shocks'].forEach(s=>$(s).onclick=e=>{const tr=e.target.closest('[data-v]');if(tr)showVar(tr.dataset.v)});
-async function showVar(n){busy(true);let v;try{v=await api('/api/var?n='+encodeURIComponent(n))}finally{busy(false)}
+['#toptab','#shocks'].forEach(s=>$(s).onclick=e=>{const tr=e.target.closest('[data-v]');if(tr){FROMCMP=true;showVar(tr.dataset.v)}});
+$('#v-go').onclick=()=>{const n=$('#v-name').value.trim();if(n){FROMCMP=false;showVar(n)}};$('#v-name').addEventListener('keydown',e=>{if(e.key==='Enter')$('#v-go').click()});
+$('#v-back').onclick=e=>{e.preventDefault();tab('diff')};
+// start page
+$$('.task').forEach(c=>c.onclick=()=>{if(c.classList.contains('off'))return;const t=c.dataset.go;
+ if(t==='var'){const n=$('#h-var').value.trim();tab('var');if(n){$('#v-name').value=n;FROMCMP=false;showVar(n)}else $('#v-name').focus();return}
+ if(t==='drv'){const n=$('#h-drv').value.trim();tab('drv');if(n){$('#d-x').value=n;runDrv()}else $('#d-x').focus();return}
+ tab(t);if(t==='why')$('#res').focus()});
+$('#h-var').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.closest('.task').click()});$('#h-drv').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.closest('.task').click()});
+// one driver
+$('#d-shock').onchange=()=>{$('#d-custom').hidden=$('#d-shock').value!=='custom'};
+const dShock=()=>$('#d-shock').value==='custom'?$('#d-custom').value.trim():$('#d-shock').value;
+async function runDrv(){const x=$('#d-x').value.trim();if(!x)return;busy(true);let r;try{r=await api('/api/influence?x='+encodeURIComponent(x)+'&shock='+encodeURIComponent(dShock()))}finally{busy(false)}
+ if(r.error){$('#d-out').innerHTML='<div class="card warn">'+esc(r.error)+'</div>';return}
+ const how=dShock()?'changed by '+esc(dShock()):(r.mode==='addfactor'?'its add-factor'+(r.target!==r.x?' on '+esc(r.target):'')+' changed as in scenario B':'changed as in scenario B');
+ let h=`<div class="card"><h2>${esc(r.x)}</h2><div class="mut">${esc(r.desc)}</div><div class="lead">With only ${esc(r.x)} ${how}, everything downstream re-solved: <b>${r.reach.toLocaleString()}</b> variables are linked to it, and <b>${r.moved.toLocaleString()}</b> move by at least ${r.thr}% of their scenario-A level: ${r.ge1.toLocaleString()} by 1% or more, ${r.b01.toLocaleString()} by 0.1–1%, ${r.b001.toLocaleString()} by less.${r.blocked?` <span class="warn">${r.blocked} downstream equations could not be computed, so effects through them are missing.</span>`:''}</div></div>`;
+ h+=`<h3>Moved most</h3><div class="tw"><table><thead><tr><th>Variable</th><th class="n">Largest effect</th><th class="n">% of A</th><th>When</th></tr></thead><tbody>${r.top.map(t=>`<tr class="cl" data-v="${esc(t[0])}"><td><b>${esc(t[0])}</b><div class="small mut">${esc(t[1])}</div></td><td class="n">${fmt(t[2])}</td><td class="n">${pct(t[3])}</td><td>${esc(t[4])}</td></tr>`).join('')}</tbody></table></div><div class="small mut">The ${r.top.length} largest, by % of their level. Click one for its details.</div>`;
+ $('#d-out').innerHTML=h;$('#d-out').querySelectorAll('[data-v]').forEach(tr=>tr.onclick=()=>{FROMCMP=false;showVar(tr.dataset.v)})}
+$('#d-go').onclick=runDrv;$('#d-x').addEventListener('keydown',e=>{if(e.key==='Enter')runDrv()});
+$('#d-csv').onclick=()=>{const x=$('#d-x').value.trim();if(x)download('/api/influence.csv?x='+encodeURIComponent(x)+'&shock='+encodeURIComponent(dShock()),null,'what_'+x+'_moves.csv')};
+async function showVar(n){tab('var');$('#v-name').value=n;$('#v-back').hidden=!FROMCMP;busy(true);let v;try{v=await api('/api/var?n='+encodeURIComponent(n))}finally{busy(false)}
  if(v.error){$('#detail').innerHTML='<div class="card warn">'+esc(v.error)+'</div>';return}VAR=v;$$('#toptab tr').forEach(t=>t.classList.toggle('sel',t.dataset.v===n));
  const P=SUM.periods,ws=SUM.wstart;let h=`<div class="card"><h2>${esc(v.n)} ${v.kind?`<span class="tag ${v.kind}">${v.kind}</span>`:''}</h2><div class="mut">${esc(v.desc)}</div>`;
  if(v.kind)h+=`<div class="small">${esc(SUM.kinds[v.kind]||'')}${v.af?` · add-factor series <b>${esc(v.af)}</b>`:''}</div>`;

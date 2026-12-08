@@ -140,7 +140,10 @@ class App(unittest.TestCase):
                 with open(os.path.join(MACRO, f), 'rb') as fh:
                     call('/api/upload?role=%s&name=%s' % (role, f), fh.read())
             s = call('/api/load', {})
-            self.assertEqual(s['nshocks'], 4)
+            self.assertEqual(s['differ'], 313)
+            self.assertEqual(call('/api/shocks')['nshocks'], 4)
+            inf = call('/api/influence?x=FRFED')
+            self.assertEqual(inf['moved'], 307)
             top = call('/api/top?n=5')
             self.assertEqual(len(top['rows']), 5)
             v = call('/api/var?n=FHPI.IOH')

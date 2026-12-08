@@ -94,19 +94,35 @@ def _model_args(sess, o):
 
 
 def _summary(sess):
+    """What was loaded: quick, nothing is analysed until you choose what to do."""
     M = sess.M
+    ne = sum(1 for e in M.eqs.values() if e.evaluable)
+    geos = sorted({M.geo(n) for n in M.differs} - {''})
+    return {'a': M.A.label, 'b': M.B.label, 'window': [M.labels[M.ws], M.labels[M.we]],
+            'series': len(set(M.a) | set(M.b)), 'differ': len(M.differs), 'eqs': len(M.eqs), 'evaluable': ne,
+            'has_eqs': bool(M.has_eqs), 'geos': geos,
+            'periods': M.labels[max(0, M.ws - CONTEXT):M.we + 1], 'wstart': M.ws - max(0, M.ws - CONTEXT),
+            'kinds': KIND_TEXT}
+
+
+def _shocks(M):
+    """Where B starts: the scenario's own changes."""
     shocks = []
     for n in M.shock_list()[:60]:
         s = M.stats[n]
         shocks.append([n, M.desc.get(n, ''), M.kind(n), KIND_TEXT.get(M.kind(n), ''), M.labels[s['first']]
                        if s['first'] is not None else '', _r(s['dmax']), _r(s['pmax'], 4)])
-    ne = sum(1 for e in M.eqs.values() if e.evaluable)
-    geos = sorted({M.geo(n) for n in M.differs} - {''})
-    return {'a': M.A.label, 'b': M.B.label, 'window': [M.labels[M.ws], M.labels[M.we]],
-            'series': len(set(M.a) | set(M.b)), 'differ': len(M.differs), 'eqs': len(M.eqs), 'evaluable': ne,
-            'has_eqs': bool(M.has_eqs), 'shocks': shocks, 'nshocks': len(M.shock_list()), 'geos': geos,
-            'periods': M.labels[max(0, M.ws - CONTEXT):M.we + 1], 'wstart': M.ws - max(0, M.ws - CONTEXT),
-            'kinds': KIND_TEXT}
+    return {'shocks': shocks, 'nshocks': len(M.shock_list())}
+
+
+def _influence(M, x, shock):
+    """One driver: change it (as in scenario B, or by a shock), re-solve everything downstream,
+    and list what moves most."""
+    from engine.model import parse_shock
+    r = M.influence(x, parse_shock(shock) if shock else None)
+    r['top'] = [[n, M.desc.get(n, ''), _r(v), _r(p, 4), lab] for n, v, p, lab in r['top']]
+    r['desc'] = M.desc.get(x, '')
+    return r
 
 
 def _top_rows(M, q, limit):
@@ -230,6 +246,27 @@ def make_handler(sess, page):
             if not self._need_model():
                 return
             M = sess.M
+            if p == '/api/names':
+                return self._json({'names': sorted(set(M.a) | set(M.b))})
+            if p == '/api/shocks':
+                return self._work('Finding where B starts', lambda: self._json(_shocks(M)))
+            if p == '/api/influence':
+                x = q.get('x', '').strip().upper()
+                if x not in M.a and x not in M.b and x not in M.eqs:
+                    return self._json({'error': '%s is not in the data' % x})
+                return self._work('Re-solving what %s moves' % x,
+                                  lambda: self._json(_influence(M, x, q.get('shock', '').strip())))
+            if p == '/api/influence.csv':
+                x = q.get('x', '').strip().upper()
+
+                def go():
+                    r = _influence(M, x, q.get('shock', '').strip())
+                    f = io.StringIO()
+                    w = csv.writer(f)
+                    w.writerow(['variable', 'description', 'largest effect', 'largest effect % of A', 'when'])
+                    w.writerows(r['top'])
+                    self._send(f.getvalue(), 'text/csv', name='what_%s_moves.csv' % x.replace('$', ''))
+                return self._work('Re-solving what %s moves' % x, go)
             if p == '/api/top':
                 rows, total = _top_rows(M, q, int(q.get('n', 100)))
                 return self._json({'rows': rows, 'total': total})
