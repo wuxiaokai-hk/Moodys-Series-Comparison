@@ -4,12 +4,16 @@ Two tools for EViews-style macro models (any vendor or in-house), working on ~20
 
 | Tool | Question it answers | Guide |
 |---|---|---|
+| `scenario_app.py` | All of it in one page: upload A, B and the equations in your browser; see the main differences, ask why results moved, download CSV, slides or the full report. | [docs/app.md](docs/app.md) |
 | `scenario_compare.py` | What changed between scenario A and B, where does each variable's gap come from, which shocks matter? Interactive report, local server, terminal commands. | [docs/scenario_compare.md](docs/scenario_compare.md) |
 | `impact_explain.py` | For the results I choose, how much of the change comes from each driver I choose? One slide per result. | [docs/impact_explain.md](docs/impact_explain.md) |
 
 ## Quick start
 
 ```bash
+# the app: upload the files in your browser, then compare, explain and download
+python scenario_app.py
+
 # compare two scenarios: one self-contained HTML report
 python scenario_compare.py report --a baseline.csv --b s3.csv --eq model_equations.txt -o s3.html
 
@@ -20,12 +24,12 @@ python scenario_compare.py serve --a baseline.csv --b s3.csv --eq model_equation
 python impact_explain.py serve --a baseline.csv --b s3.csv --eq model_equations.txt
 ```
 
-Use `py` instead of `python` on Windows, and quote names that contain `$` in bash (`'FGDP$.IUSA'`). Both `serve` modes run only on your own machine (127.0.0.1).
+Use `py` instead of `python` on Windows, and quote names that contain `$` in bash (`'FGDP$.IUSA'`). The app and both `serve` modes run only on your own machine (127.0.0.1).
 
 ## What is where
 
 ```
-scenario_compare.py   impact_explain.py     <- run these (small launchers)
+scenario_app.py  scenario_compare.py  impact_explain.py   <- run these (small launchers)
 engine/               shared by both tools
   files.py              periods; reading CSV / TSV / XLSX
   data.py               one scenario's series
@@ -36,6 +40,7 @@ engine/               shared by both tools
   fmt.py, build.py      formatting; building a Model from the options
 compare/              scenario_compare: cli, commands, report data, importance, summary, report (+ report.html)
 impact/               impact_explain: cli, explain (the calculation), page (+ page.html)
+app/                  the app: server (what each button asks the engine) + page.html
 demos/                demo models, their generators, and the demo pages (demos/pages/)
 docs/                 the guides
 tests/                checks that the numbers stay the same

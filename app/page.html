@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scenario app</title>
+<style>
+:root{--bg:#fff;--fg:#1d2433;--mut:#667085;--line:#e4e7ec;--card:#f7f8fa;--a:#2563eb;--b:#d9480f;--pos:#0f9d58;--neg:#d92d20;--hl:#fff5d6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--fg:#e6e9ef;--mut:#98a2b3;--line:#2a2f3a;--card:#171b23;--a:#6c9cff;--b:#ff8a4c;--pos:#3ccb7f;--neg:#ff6b5e;--hl:#3a3216}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:14px 22px 0;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font-size:19px;margin:0 0 2px}h2{font-size:17px;margin:4px 0}h3{font-size:15px;margin:16px 0 6px}
+.mut{color:var(--mut)}.small{font-size:12.5px}.warn{color:#b54708}.neg{color:var(--neg)}.pos{color:var(--pos)}
+nav{display:flex;gap:2px;margin-top:10px;flex-wrap:wrap}
+nav button{border:0;background:none;padding:9px 15px;font:inherit;font-weight:600;color:var(--mut);border-bottom:2.5px solid transparent;cursor:pointer}
+nav button.on{color:var(--fg);border-bottom-color:var(--a)}nav button:disabled{opacity:.4;cursor:default}
+main{padding:16px 22px 60px;max-width:1260px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:900px){.grid3{grid-template-columns:1fr}}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:14px;background:var(--card);min-height:130px}
+.drop.over{border-color:var(--a);background:var(--hl)}
+.drop b{display:block;margin-bottom:2px}
+.drop .files{margin-top:8px;font-size:12.5px}
+.drop .files div{display:flex;justify-content:space-between;gap:6px;border-top:1px solid var(--line);padding:3px 0}
+.drop .files a{color:var(--neg);text-decoration:none;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:7px;padding:6px 12px;font:inherit;cursor:pointer}
+.btn.pri{background:var(--a);border-color:var(--a);color:#fff;font-weight:600;padding:8px 18px}
+.btn:disabled{opacity:.5;cursor:default}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+input[type=text],select,textarea{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg)}
+textarea{width:100%;height:150px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical}
+details summary{cursor:pointer;font-weight:600;margin:8px 0}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.opts label{display:flex;flex-direction:column;font-size:12.5px;color:var(--mut);gap:3px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:12px;position:sticky;top:0;background:var(--bg)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.cl{cursor:pointer}tr.cl:hover td{background:var(--hl)}tr.sel td{background:var(--hl)}
+.tw{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.tag{display:inline-block;min-width:18px;text-align:center;border-radius:5px;padding:0 5px;font-size:11.5px;font-weight:700;background:var(--line)}
+.tag.X{background:#fde68a;color:#78350f}.tag.F,.tag.A{background:#fed7aa;color:#7c2d12}.tag.Q{background:#e9d5ff;color:#581c87}.tag.E{background:#d1fae5;color:#065f46}.tag.N{background:#fecaca;color:#7f1d1d}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:1000px){.two{grid-template-columns:1fr}}
+pre.eq{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;margin:6px 0}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:1px 9px;margin:2px 4px 2px 0;font-size:12.5px;background:var(--bg)}
+.chip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
+.dots{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}
+.dots span{width:9px;height:9px;border-radius:50%;background:var(--line);cursor:pointer}.dots span.on{background:var(--a)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px}
+.sgrid .slide{border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
+.lead{margin:6px 0 10px;line-height:1.6}
+#status{position:fixed;right:16px;bottom:16px;max-width:520px;background:var(--fg);color:var(--bg);border-radius:10px;padding:10px 14px;font-size:12.5px;display:none;z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#status .spin{display:inline-block;width:10px;height:10px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;margin-right:7px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#tip{position:fixed;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12.5px;box-shadow:0 4px 18px rgba(0,0,0,.15);display:none;z-index:30;min-width:220px}
+#tip td{padding:1px 6px;border:0}
+</style></head><body>
+<header><h1>Scenario app</h1><div class="mut small" id="sub">Upload two scenarios and the equations. Everything runs on this computer.</div>
+<nav><button data-t="files" class="on">1 · Files</button><button data-t="diff" disabled>2 · Main differences</button><button data-t="why" disabled>3 · Why did it move</button><button data-t="rep" disabled>4 · Full report</button></nav></header>
+<main>
+<!-- ============ 1. files -->
+<section id="t-files">
+ <div class="grid3">
+  <div class="drop" data-role="a"><b>Scenario A</b><span class="mut small">The reference (e.g. baseline). CSV, TSV or XLSX; several files are combined.</span><br><input type="file" multiple accept=".csv,.tsv,.txt,.xlsx,.xlsm"><div class="files"></div></div>
+  <div class="drop" data-role="b"><b>Scenario B</b><span class="mut small">The scenario to explain. Same formats.</span><br><input type="file" multiple accept=".csv,.tsv,.txt,.xlsx,.xlsm"><div class="files"></div></div>
+  <div class="drop" data-role="eq" id="d-eq"><b>Equations</b><span class="mut small">EViews text: .txt .prg .eq .mod, one or more files. Without them you still get the main differences.</span><br><input type="file" multiple><div class="files"></div></div>
+ </div>
+ <details><summary>More options</summary>
+  <div class="bar"><label><input type="checkbox" id="spliteq"> The equations differ between A and B</label></div>
+  <div class="grid3" id="eqab" hidden>
+   <div class="drop" data-role="eqa"><b>Equations of A</b><input type="file" multiple><div class="files"></div></div>
+   <div class="drop" data-role="eqb"><b>Equations of B</b><input type="file" multiple><div class="files"></div></div>
+   <div></div>
+  </div>
+  <div class="grid3" style="margin-top:10px">
+   <div class="drop" data-role="meta"><b>Descriptions (optional)</b><span class="mut small">CSV with a name column and a description column.</span><br><input type="file"><div class="files"></div></div>
+   <div class="drop" data-role="exog"><b>Set by the modeller (optional)</b><span class="mut small">A list of variables set exogenously although they have an equation.</span><br><input type="file"><div class="files"></div></div>
+   <div></div>
+  </div>
+  <div class="opts" style="margin-top:10px">
+   <label>Name of A<input type="text" id="o-name_a" placeholder="file name"></label>
+   <label>Name of B<input type="text" id="o-name_b" placeholder="file name"></label>
+   <label>First period<input type="text" id="o-start" placeholder="where they first differ"></label>
+   <label>Last period<input type="text" id="o-end" placeholder="end of data"></label>
+   <label>XLSX sheet<input type="text" id="o-sheet" placeholder="all sheets"></label>
+   <label>Add-factor suffix<input type="text" id="o-af_suffix" value="_A"></label>
+   <label>Geography separator<select id="o-geo_sep"><option value="auto">auto</option><option value=".">. (FGDP.ICAN)</option><option value="_">_ (FGDP_ICAN)</option></select></label>
+   <label>Keep only (optional)<input type="text" id="o-target" placeholder="e.g. ICAN or *_ICAN: and what feeds it"></label>
+  </div>
+ </details>
+ <div class="bar" style="margin-top:14px"><button class="btn pri" id="load">Load →</button><span id="loadmsg" class="mut"></span></div>
+ <div id="sum"></div>
+</section>
+<!-- ============ 2. differences -->
+<section id="t-diff" hidden>
+ <div id="sumline" class="card"></div>
+ <div class="two">
+  <div>
+   <h3>Main differences</h3>
+   <div class="bar"><input type="text" id="f-match" placeholder="search name or description" style="flex:1;min-width:160px">
+    <select id="f-type"><option value="">all types</option></select><select id="f-geo"><option value="">all geographies</option></select>
+    <select id="f-n"><option>50</option><option selected>200</option><option>1000</option><option>5000</option></select>
+    <button class="btn" id="topcsv" title="Every differing series that matches the filters">Download CSV</button></div>
+   <div class="mut small" id="topinfo"></div>
+   <div class="tw" id="toptab"></div>
+   <h3>Where B starts</h3><div class="mut small">The scenario's own changes: assumptions, add-factors, changed equations. Everything else moves because of these.</div>
+   <div class="tw" id="shocks" style="max-height:300px"></div>
+  </div>
+  <div id="detail"><div class="card mut">Click a variable on the left to see its paths and where its gap comes from.</div></div>
+ </div>
+</section>
+<!-- ============ 3. why -->
+<section id="t-why" hidden>
+ <div class="two">
+  <div><b>Drivers</b><div class="mut small">Whose contribution you want: assumptions, add-factors (<code>FC$.IUSA_A</code> or <code>AF:FC$.IUSA</code>), or any variable. Wildcards and geography codes work.</div><textarea id="drv" spellcheck="false"></textarea></div>
+  <div><b>Results</b><div class="mut small">What to explain. One slide each.</div><textarea id="res" spellcheck="false"></textarea></div>
+ </div>
+ <div class="bar"><button class="btn" id="fill">Drivers = every scenario shock upstream of these results</button>
+  <label><input type="checkbox" id="hold" checked> Hold the other drivers at A (no double counting along a chain)</label></div>
+ <div class="bar"><button class="btn pri" id="go">Explain →</button><span id="gomsg" class="mut"></span></div>
+ <div id="whyout" hidden>
+  <div class="bar"><button class="btn" id="prev">◀</button><select id="pick"></select><button class="btn" id="next">▶</button><span class="mut small" id="pos"></span><span style="flex:1"></span>
+   <label class="small">show <select id="units"><option value="lvl">B − A (level)</option><option value="pct">% of A</option></select></label>
+   <select id="view"><option value="one">one slide at a time</option><option value="all">all results</option></select>
+   <button class="btn" id="wcsv">Download CSV</button><button class="btn" id="whtml">Download slides (HTML)</button></div>
+  <div class="dots" id="dots"></div><div id="legend"></div><div id="slides"></div><div id="wnotes"></div>
+ </div>
+ <div class="card small mut"><b>How a contribution is measured.</b> The equations are re-solved over the window: once per driver, with that driver at its scenario-B path (an add-factor: its B value) and the other drivers held at A, and once with all drivers at B together. A driver's contribution is its run minus scenario A. <b>Others</b> = (B − A) − all drivers together: what does not come through your drivers. <b>Interaction</b> = all together − sum of the drivers.</div>
+</section>
+<!-- ============ 4. report -->
+<section id="t-rep" hidden>
+ <div class="card">The full comparison report: summary, every variable's decomposition, importance of each shock, layers and maps, influence. One HTML file you can keep and share; it opens without this app.</div>
+ <div class="opts"><label>Importance tab<select id="r-imp"><option value="fast">fast (one pass)</option><option value="exact">exact (re-solve per shock, slower)</option><option value="off">off (fastest)</option></select></label>
+  <label>Variables with full charts<select id="r-embed"><option value="auto">auto (all if ≤ 5,000 changed)</option><option value="all">all</option><option value="1500">top 1,500</option><option value="300">top 300</option></select></label>
+  <label>Always include (optional)<input type="text" id="r-focus" placeholder="e.g. *_ICAN or FGDP$.IUSA"></label></div>
+ <div class="bar" style="margin-top:12px"><button class="btn pri" id="rep">Build and download the report</button><span id="repmsg" class="mut"></span></div>
+ <div class="mut small">On a 20,000-series model this takes about a minute.</div>
+</section>
+</main>
+<div id="status"></div><div id="tip"></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let SUM=null,WHY=null,CUR=0,VAR=null;
+const PAL=['#2563eb','#e8590c','#0ca678','#ae3ec9','#f59f00','#1098ad','#d6336c','#5c940d','#7048e8','#c2255c','#495057','#a61e4d'],OTH='#adb5bd',INT='#dee2e6';
+const col=i=>PAL[i%PAL.length];
+const fmt=(v,u)=>{if(v==null||!isFinite(v))return'–';const a=Math.abs(v);const s=u==='pct'?(a>=10?v.toFixed(1):a>=1?v.toFixed(2):v.toFixed(3))+'%':(a>=1e4?v.toLocaleString(undefined,{maximumFractionDigits:0}):a>=100?v.toFixed(1):a>=1?v.toFixed(2):a>=.01?v.toFixed(3):v.toPrecision(2));return (v>0?'+':'')+s.replace('-','−')};
+const num=v=>{if(v==null||!isFinite(v))return'–';const a=Math.abs(v);return a>=1e4?v.toLocaleString(undefined,{maximumFractionDigits:0}):a>=100?v.toFixed(1):a>=1?v.toFixed(2):v.toPrecision(3)};
+const pct=v=>v==null?'–':(v>0?'+':'')+(Math.abs(v)>=10?v.toFixed(1):v.toFixed(2))+'%';
+const sh=v=>v==null?'':Math.round(v*100)+'%';
+// ---------- tabs
+$$('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+function tab(t){$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['files','diff','why','rep'].forEach(x=>$('#t-'+x).hidden=x!==t);if(t==='why'&&WHY)drawWhy()}
+// ---------- talking to the app
+async function api(path,opt){const r=await fetch(path,opt);if(!r.ok)throw new Error(r.status+' '+r.statusText);return r.json()}
+const post=(path,obj)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(obj||{})});
+let poll=null;function busy(on){const s=$('#status');if(on){s.style.display='block';s.innerHTML='<span class="spin"></span>Working …';if(!poll)poll=setInterval(async()=>{try{const st=await api('/api/status');if(st.busy)s.innerHTML='<span class="spin"></span><b>'+esc(st.busy)+'</b><br>'+st.log.slice(-3).map(esc).join('<br>')}catch(e){}},700)}else{clearInterval(poll);poll=null;s.style.display='none'}}
+async function download(url,opt,fallback){busy(true);try{const r=await fetch(url,opt);const ct=r.headers.get('Content-Type')||'';if(ct.startsWith('application/json')){const j=await r.json();alert(j.error||'Nothing to download');return}
+  const cd=r.headers.get('Content-Disposition')||'';let name=fallback;const m=cd.match(/filename\*=UTF-8''([^;]+)/);if(m)name=decodeURIComponent(m[1]);
+  const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}finally{busy(false)}}
+function saveText(text,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type||'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+const csvRow=r=>r.map(c=>{c=c==null?'':String(c);return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(',');
+// ---------- 1. files
+function showFiles(files){$$('.drop').forEach(d=>{const r=d.dataset.role,l=files[r]||[];d.querySelector('.files').innerHTML=l.map(f=>`<div><span>${esc(f)}</span><a data-rm="${esc(f)}" title="remove">✕</a></div>`).join('')})}
+async function upload(role,list){busy(true);try{let st;for(const f of list){st=await api('/api/upload?role='+role+'&name='+encodeURIComponent(f.name),{method:'POST',body:f})}if(st)showFiles(st.files)}catch(e){alert('Upload failed: '+e.message)}finally{busy(false)}}
+$$('.drop').forEach(d=>{const r=d.dataset.role,inp=d.querySelector('input[type=file]');
+ inp.onchange=()=>{upload(r,[...inp.files]);inp.value=''};
+ d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('over')});d.addEventListener('dragleave',()=>d.classList.remove('over'));
+ d.addEventListener('drop',e=>{e.preventDefault();d.classList.remove('over');upload(r,[...e.dataTransfer.files])});
+ d.querySelector('.files').onclick=async e=>{const a=e.target.closest('[data-rm]');if(!a)return;const st=await api('/api/remove?role='+r+'&name='+encodeURIComponent(a.dataset.rm),{method:'POST'});showFiles(st.files)}});
+$('#spliteq').onchange=()=>{$('#eqab').hidden=!$('#spliteq').checked;$('#d-eq').style.opacity=$('#spliteq').checked?.4:1};
+api('/api/status').then(st=>{showFiles(st.files);if(st.files.eqa.length||st.files.eqb.length){$('#spliteq').checked=true;$('#spliteq').onchange()}});
+$('#load').onclick=async()=>{const o={};['name_a','name_b','start','end','sheet','af_suffix','geo_sep','target'].forEach(k=>o[k]=$('#o-'+k).value.trim());
+ $('#load').disabled=true;$('#loadmsg').textContent='';busy(true);const t=performance.now();
+ try{const s=await post('/api/load',o);if(s.error){$('#loadmsg').innerHTML='<span class="warn">'+esc(s.error)+'</span>';return}
+  SUM=s;$('#loadmsg').textContent=`Loaded in ${((performance.now()-t)/1000).toFixed(1)}s.`;afterLoad()}
+ catch(e){$('#loadmsg').innerHTML='<span class="warn">'+esc(e.message)+'</span>'}finally{$('#load').disabled=false;busy(false)}};
+function afterLoad(){const s=SUM;$$('nav button').forEach(b=>b.disabled=false);if(!s.has_eqs){$('nav button[data-t=why]').disabled=true}
+ $('#sub').textContent=`${s.b} vs ${s.a} · window ${s.window[0]} – ${s.window[1]}`;
+ const line=`<b>${esc(s.b)}</b> vs <b>${esc(s.a)}</b>, window ${esc(s.window[0])} – ${esc(s.window[1])}: <b>${s.differ.toLocaleString()}</b> of ${s.series.toLocaleString()} series differ. `+(s.has_eqs?`${s.eqs.toLocaleString()} equations, ${s.evaluable.toLocaleString()} can be computed. The scenario itself changes <b>${s.nshocks.toLocaleString()}</b> things (assumptions, add-factors, equations); everything else moves because of them.`:'No equations: you get the differences, but not why.');
+ $('#sum').innerHTML='<div class="card">'+line+' <a href="#" id="todiff">See the main differences →</a></div>';$('#todiff').onclick=e=>{e.preventDefault();tab('diff')};
+ $('#sumline').innerHTML=line;
+ $('#f-type').innerHTML='<option value="">all types</option>'+Object.entries(s.kinds).filter(([k,v])=>v).map(([k,v])=>`<option value="${k}">${k} · ${esc(v)}</option>`).join('');
+ $('#f-geo').innerHTML='<option value="">all geographies</option>'+s.geos.map(g=>`<option>${esc(g)}</option>`).join('');$('#f-geo').hidden=!s.geos.length;
+ $('#shocks').innerHTML='<table><thead><tr><th>Variable</th><th>Type</th><th>Starts</th><th class="n">Largest gap</th><th class="n">%</th></tr></thead><tbody>'+s.shocks.map(r=>`<tr class="cl" data-v="${esc(r[0])}"><td><b>${esc(r[0])}</b><div class="small mut">${esc(r[1])}</div></td><td><span class="tag ${r[2]}" title="${esc(r[3])}">${r[2]}</span></td><td>${esc(r[4])}</td><td class="n">${fmt(r[5])}</td><td class="n">${pct(r[6])}</td></tr>`).join('')+'</tbody></table>'+(s.nshocks>s.shocks.length?`<div class="small mut" style="padding:6px">${s.nshocks-s.shocks.length} more in the CSV (type X, F, A, Q).</div>`:'');
+ loadTop();tab('diff')}
+// ---------- 2. differences
+let tmr=null;['#f-match','#f-type','#f-geo','#f-n'].forEach(s=>$(s).addEventListener(s==='#f-match'?'input':'change',()=>{clearTimeout(tmr);tmr=setTimeout(loadTop,250)}));
+const filt=()=>`match=${encodeURIComponent($('#f-match').value)}&type=${$('#f-type').value}&geo=${encodeURIComponent($('#f-geo').value)}`;
+async function loadTop(){const d=await api('/api/top?'+filt()+'&n='+$('#f-n').value);if(d.error){$('#toptab').innerHTML='<div class="card warn">'+esc(d.error)+'</div>';return}
+ $('#topinfo').textContent=`${d.total.toLocaleString()} series${d.total>d.rows.length?', showing the first '+d.rows.length:''}. Ranked by score = largest gap ÷ the series' typical quarter-to-quarter move, so different units compare.`;
+ $('#toptab').innerHTML='<table><thead><tr><th>Series</th><th>Type</th><th class="n">Score</th><th class="n">Largest gap</th><th class="n">%</th><th class="n">End %</th><th>Starts</th><th class="n" title="share of the gap at the end explained by the formula / by the add-factor">Formula / add-f.</th></tr></thead><tbody>'+
+  d.rows.map(r=>`<tr class="cl${VAR&&VAR.n===r[0]?' sel':''}" data-v="${esc(r[0])}"><td><b>${esc(r[0])}</b><div class="small mut">${esc(r[1])}</div></td><td><span class="tag ${r[3]}" title="${esc(SUM.kinds[r[3]]||'')}">${r[3]}</span></td><td class="n">${num(r[4])}</td><td class="n">${fmt(r[5])}<div class="small mut">${esc(r[6])}</div></td><td class="n">${pct(r[7])}</td><td class="n">${pct(r[8])}</td><td>${esc(r[9])}</td><td class="n">${r[10]==null?'':sh(r[10])+' / '+sh(r[11])}</td></tr>`).join('')+'</tbody></table>'}
+$('#topcsv').onclick=()=>download('/api/top.csv?'+filt(),null,'main_differences.csv');
+['#toptab','#shocks'].forEach(s=>$(s).onclick=e=>{const tr=e.target.closest('[data-v]');if(tr)showVar(tr.dataset.v)});
+async function showVar(n){busy(true);let v;try{v=await api('/api/var?n='+encodeURIComponent(n))}finally{busy(false)}
+ if(v.error){$('#detail').innerHTML='<div class="card warn">'+esc(v.error)+'</div>';return}VAR=v;$$('#toptab tr').forEach(t=>t.classList.toggle('sel',t.dataset.v===n));
+ const P=SUM.periods,ws=SUM.wstart;let h=`<div class="card"><h2>${esc(v.n)} ${v.kind?`<span class="tag ${v.kind}">${v.kind}</span>`:''}</h2><div class="mut">${esc(v.desc)}</div>`;
+ if(v.kind)h+=`<div class="small">${esc(SUM.kinds[v.kind]||'')}${v.af?` · add-factor series <b>${esc(v.af)}</b>`:''}</div>`;
+ if(v.stat)h+=`<div class="small" style="margin-top:4px">Largest gap ${fmt(v.stat[0])} (${pct(v.stat[2])}) in ${esc(v.stat[1])}; at the end ${pct(v.stat[3])}${v.stat[4]?'; first differs in '+esc(v.stat[4]):''}.</div>`;
+ if(v.eq)h+=`<pre class="eq">${esc(v.eq)}</pre>`;if(v.why)h+=`<div class="small warn">${esc(v.why)}</div>`;
+ h+=`<h3>A and B</h3>${lineChart(P,v.a,v.b,ws)}`;
+ const d=v.dec;if(d&&d.cols){const per=P.slice(ws),parts=d.cols.map(([k,vals],i)=>({label:k,color:col(i),v:vals}));if(d.af)parts.push({label:'add-factor'+(d.afn?' ('+d.afn+')':''),color:'#f08c00',v:d.af});
+  const imax=Math.max(0,...d.int.map(x=>Math.abs(x||0))),gmax=Math.max(1e-12,...d.gap.map(x=>Math.abs(x||0)));if(imax>.02*gmax)parts.push({label:'interaction',color:INT,v:d.int,inter:true});
+  const j=d.gap.length-1,tot=d.gap[j];
+  h+=`<h3>Where the gap comes from</h3><div class="small mut">Each input's effect if only it moved from A to B (its own lags re-solved), and the add-factor. The line is the total B − A.</div>`+legendHtml(parts.concat([{label:'total B − A',line:true}]))+stackChart(per,parts,d.gap,'lvl',600,260,false,'v:'+v.n).svg;
+  h+=`<table style="margin-top:8px"><thead><tr><th>Part</th><th class="n">At ${esc(per[j])}</th><th class="n">Share</th></tr></thead><tbody>${parts.map(p=>`<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${p.color}"></i> ${esc(p.label)}</td><td class="n">${fmt(p.v[j])}</td><td class="n">${tot?Math.round(100*p.v[j]/tot)+'%':''}</td></tr>`).join('')}<tr><td><b>Total B − A</b></td><td class="n"><b>${fmt(tot)}</b></td><td class="n">100%</td></tr></tbody></table>`}
+ else if(d&&d.err)h+=`<div class="small warn">Cannot split its gap: ${esc(d.err)}</div>`;
+ h+=`<div class="bar" style="margin-top:10px">${SUM.has_eqs?'<button class="btn pri" id="vwhy">Why did it move? →</button>':''}<button class="btn" id="vcsv">Download CSV</button></div><div class="small mut">“Why did it move?” traces it back to every scenario shock upstream and shows each one's contribution.</div></div>`;
+ $('#detail').innerHTML=h;wireTips();
+ $('#vcsv').onclick=()=>download('/api/var.csv?n='+encodeURIComponent(v.n),null,v.n+'.csv');
+ if($('#vwhy'))$('#vwhy').onclick=async()=>{$('#res').value=v.n;tab('why');await fill();go()}}
+function lineChart(P,a,b,ws){const W=600,H=200,ml=56,mr=10,mt=10,mb=24,iw=W-ml-mr,ih=H-mt-mb;const vals=[...(a||[]),...(b||[])].filter(x=>x!=null&&isFinite(x));if(!vals.length)return'';
+ let lo=Math.min(...vals),hi=Math.max(...vals);if(hi===lo){hi+=1;lo-=1}const pd=(hi-lo)*.08;lo-=pd;hi+=pd;const X=i=>ml+i*iw/Math.max(1,P.length-1),Y=v=>mt+(hi-v)/(hi-lo)*ih;
+ const path=s=>{let d='';(s||[]).forEach((v,i)=>{if(v!=null&&isFinite(v))d+=(d?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1)});return d};
+ let g=`<rect x="${X(ws)}" y="${mt}" width="${X(P.length-1)-X(ws)}" height="${ih}" fill="var(--hl)" opacity=".6"/>`;
+ for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${ml-5}" y="${Y(v)+4}" text-anchor="end" font-size="10" fill="var(--mut)">${num(v)}</text>`}
+ const ev=Math.max(1,Math.ceil(P.length/8));P.forEach((p,i)=>{if(i%ev===0)g+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--mut)">${esc(p)}</text>`});
+ g+=`<path d="${path(a)}" fill="none" stroke="var(--a)" stroke-width="2"/><path d="${path(b)}" fill="none" stroke="var(--b)" stroke-width="2"/>`;
+ return `<div class="small"><span style="color:var(--a)">━ ${esc(SUM.a)} (A)</span> &nbsp; <span style="color:var(--b)">━ ${esc(SUM.b)} (B)</span> <span class="mut">· shaded = the window</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${g}</svg>`}
+// ---------- charts shared by tabs 2 and 3: stacked contributions + total line
+function legendHtml(parts){return '<div>'+parts.map(p=>p.line?`<span class="chip"><i style="background:var(--fg);height:3px;vertical-align:3px"></i>${esc(p.label)}</span>`:`<span class="chip"><i style="background:${p.color}${p.inter?';outline:1px dashed var(--mut)':''}"></i>${esc(p.label)}</span>`).join('')+'</div>'}
+const CH={};
+function stackChart(per,P,gap,u,W,H,small,key){const T=per.length,ml=small?44:62,mr=10,mt=10,mb=small?22:30,iw=W-ml-mr,ih=H-mt-mb;
+ const pos=Array(T).fill(0),neg=Array(T).fill(0),segs=[];
+ P.forEach(p=>p.v.forEach((v,j)=>{if(v==null||!isFinite(v)||v===0)return;if(v>0){segs.push([p,j,pos[j],pos[j]+v]);pos[j]+=v}else{segs.push([p,j,neg[j]+v,neg[j]]);neg[j]+=v}}));
+ const gv=gap.filter(v=>v!=null&&isFinite(v));let lo=Math.min(0,...neg,...gv),hi=Math.max(0,...pos,...gv);if(hi===lo){hi+=1;lo-=1}const pad=(hi-lo)*.06;hi+=pad;lo-=pad;
+ const bw=iw/T,X=j=>ml+j*bw,Y=v=>mt+(hi-v)/(hi-lo)*ih;
+ const step=Math.pow(10,Math.floor(Math.log10((hi-lo)/4))),nice=[1,2,2.5,5,10].map(k=>k*step).find(s=>(hi-lo)/s<=(small?4:6))||step*10;
+ let g='';for(let v=Math.ceil(lo/nice)*nice;v<=hi;v+=nice){const y=Y(v),z=Math.abs(v)<nice/1e6;g+=`<line x1="${ml}" x2="${W-mr}" y1="${y}" y2="${y}" stroke="${z?'var(--mut)':'var(--line)'}"/><text x="${ml-6}" y="${y+4}" text-anchor="end" font-size="${small?9.5:10.5}" fill="var(--mut)">${fmt(z?0:v,u).replace('+','')}</text>`}
+ const ev=Math.max(1,Math.ceil(T/(small?6:12)));per.forEach((p,j)=>{if(j%ev===0)g+=`<text x="${X(j)+bw/2}" y="${H-mb+(small?14:16)}" text-anchor="middle" font-size="${small?9.5:10.5}" fill="var(--mut)">${esc(p)}</text>`});
+ segs.forEach(([p,j,a,b])=>{g+=`<rect x="${X(j)+bw*.12}" y="${Y(b)}" width="${bw*.76}" height="${Math.max(.5,Y(a)-Y(b))}" fill="${p.color}"${p.inter?' stroke="var(--mut)" stroke-width=".5" stroke-dasharray="2 2"':''}/>`});
+ let d='';gap.forEach((v,j)=>{if(v!=null&&isFinite(v))d+=(d?'L':'M')+(X(j)+bw/2)+','+Y(v)});g+=`<path d="${d}" fill="none" stroke="var(--fg)" stroke-width="${small?1.6:2.2}"/>`;
+ if(!small)gap.forEach((v,j)=>{if(v!=null&&isFinite(v))g+=`<circle cx="${X(j)+bw/2}" cy="${Y(v)}" r="2.6" fill="var(--fg)"/>`});
+ CH[key]={per,P,gap,u,ml,bw};
+ return {svg:`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" data-ch="${esc(key)}">${g}</svg>`}}
+function wireTips(){const tip=$('#tip');$$('svg[data-ch]').forEach(sv=>{const c=CH[sv.dataset.ch];if(!c)return;
+ sv.onmousemove=e=>{const bb=sv.getBoundingClientRect(),sc=bb.width/sv.viewBox.baseVal.width,x=(e.clientX-bb.left)/sc,j=Math.floor((x-c.ml)/c.bw);if(j<0||j>=c.per.length){tip.style.display='none';return}
+  tip.innerHTML=`<b>${esc(c.per[j])}</b><table>${c.P.filter(p=>p.v[j]!=null).sort((a,b)=>Math.abs(b.v[j])-Math.abs(a.v[j])).slice(0,14).map(p=>`<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${p.color}"></i> ${esc(p.label)}</td><td style="text-align:right">${fmt(p.v[j],c.u)}</td></tr>`).join('')}<tr><td><b>total B − A</b></td><td style="text-align:right"><b>${fmt(c.gap[j],c.u)}</b></td></tr></table>`;
+  tip.style.display='block';tip.style.left=Math.min(innerWidth-tip.offsetWidth-10,e.clientX+14)+'px';tip.style.top=Math.min(innerHeight-tip.offsetHeight-10,e.clientY+14)+'px'};sv.onmouseleave=()=>tip.style.display='none'})}
+// ---------- 3. why did it move
+async function fill(){const r=$('#res').value.trim();if(!r){$('#gomsg').innerHTML='<span class="warn">Type the results first.</span>';return}busy(true);
+ try{const d=await post('/api/shocks_for',{results:r});if(d.error){$('#gomsg').innerHTML='<span class="warn">'+esc(d.error)+'</span>';return}$('#drv').value=d.drivers.join('\n');$('#gomsg').textContent=d.drivers.length+' scenario shocks feed these results.'}finally{busy(false)}}
+$('#fill').onclick=fill;
+const whyBody=()=>({drivers:$('#drv').value,results:$('#res').value,hold:$('#hold').checked});
+async function go(){$('#go').disabled=true;busy(true);const t=performance.now();
+ try{const d=await post('/api/explain',whyBody());if(d.error){$('#gomsg').innerHTML='<span class="warn">'+esc(d.error)+'</span>'+(d.notes?'<br>'+d.notes.map(esc).join('<br>'):'');return}
+  WHY=d;CUR=0;$('#gomsg').textContent=`Done in ${((performance.now()-t)/1000).toFixed(1)}s: ${d.results.length} result(s), ${d.drivers.length} driver(s).`;$('#whyout').hidden=false;drawWhy()}
+ catch(e){$('#gomsg').innerHTML='<span class="warn">'+esc(e.message)+'</span>'}finally{$('#go').disabled=false;busy(false)}}
+$('#go').onclick=go;
+function parts(r,u){const conv=arr=>arr.map((v,j)=>v==null?null:(u==='pct'?(r.a[j]?v/Math.abs(r.a[j])*100:null):v));const P=[];
+ WHY.drivers.forEach((d,i)=>{if(r.c[i])P.push({label:d.label,color:col(i),v:conv(r.c[i]),up:d.up.includes(r.name)})});P.push({label:'others (not in your list)',color:OTH,v:conv(r.others),other:true});
+ const gmax=Math.max(1e-12,...r.gap.map(Math.abs).filter(isFinite)),imax=Math.max(0,...r.inter.map(v=>Math.abs(v||0)));if(imax>.02*gmax)P.push({label:WHY.hold?'interaction':'overlap (counted twice)',color:INT,v:conv(r.inter),inter:true});
+ return {P,gap:conv(r.gap)}}
+function lastIdx(r){for(let j=r.gap.length-1;j>=0;j--)if(r.gap[j]!=null)return j;return r.gap.length-1}
+function lead(r,u){const {P,gap}=parts(r,u),j=lastIdx(r),tiny=v=>Math.abs(v)<=1e-4*Math.abs(gap[j]||1);
+ const top=P.filter(p=>!p.other&&!p.inter&&p.up&&p.v[j]!=null&&!tiny(p.v[j])).sort((a,b)=>Math.abs(b.v[j])-Math.abs(a.v[j])).slice(0,4);
+ let s=`By <b>${esc(WHY.periods[j])}</b>, ${esc(r.name)} is <b>${fmt(gap[j],u)}</b>${u==='pct'?'':' (B − A)'}. `;
+ if(top.length)s+='Of that, '+top.map(p=>`<span style="color:${p.color};font-weight:600">${esc(p.label)}</span> ${fmt(p.v[j],u)}`).join(', ');
+ const o=P.find(p=>p.other);if(o)s+=`${top.length?'; ':''}others ${tiny(o.v[j])?'≈ 0':fmt(o.v[j],u)}`;const it=P.find(p=>p.inter);if(it)s+=`; ${it.label} ${fmt(it.v[j],u)}`;return s+'.'}
+function slideTable(r,u){const {P,gap}=parts(r,u),j=lastIdx(r),tot=gap[j];const avg=p=>{const v=p.v.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+ return `<table><thead><tr><th>Part</th><th class="n">At ${esc(WHY.periods[j])}</th><th class="n">Share</th><th class="n">Average</th></tr></thead><tbody>`+P.map(p=>`<tr${!p.other&&!p.inter&&!p.up?' class="mut"':''}><td><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${p.color}"></i> ${esc(p.label)}${!p.other&&!p.inter&&!p.up?' <span class="small">(does not feed it)</span>':''}</td><td class="n">${fmt(p.v[j],u)}</td><td class="n">${tot&&p.v[j]!=null?Math.round(100*p.v[j]/tot)+'%':'–'}</td><td class="n">${fmt(avg(p),u)}</td></tr>`).join('')+`<tr><td><b>Total B − A</b></td><td class="n"><b>${fmt(tot,u)}</b></td><td class="n">100%</td><td class="n">${fmt(avg({v:gap}),u)}</td></tr></tbody></table>`}
+function drawWhy(){if(!WHY)return;const u=$('#units').value,v=$('#view').value,R=WHY.results;CUR=Math.max(0,Math.min(CUR,R.length-1));
+ $('#pick').innerHTML=R.map((r,i)=>`<option value="${i}"${i===CUR?' selected':''}>${esc(r.name)}${r.desc?' — '+esc(r.desc.slice(0,50)):''}</option>`).join('');$('#pos').textContent=`${CUR+1} of ${R.length}`;
+ $('#dots').innerHTML=R.length>1&&R.length<=80?R.map((r,i)=>`<span class="${i===CUR?'on':''}" data-i="${i}" title="${esc(r.name)}"></span>`).join(''):'';
+ ['#prev','#next','#pick','#pos','#dots'].forEach(s=>$(s).style.visibility=v==='one'?'visible':'hidden');
+ $('#legend').innerHTML=legendHtml(WHY.drivers.map((d,i)=>({label:d.label,color:col(i)})).concat([{label:'others (not in your list)',color:OTH},{label:'interaction',color:INT,inter:true},{label:'total B − A',line:true}]));
+ $('#wnotes').innerHTML=WHY.notes&&WHY.notes.length?'<div class="card small">'+WHY.notes.map(x=>'<div class="warn">'+esc(x)+'</div>').join('')+'</div>':'';
+ if(v==='one'){const r=R[CUR],p=parts(r,u),c=stackChart(WHY.periods,p.P,p.gap,u,1180,400,false,'w:'+r.name);
+  $('#slides').innerHTML=`<div class="slide"><h2>${esc(r.name)}</h2><div class="mut">${esc(r.desc)}</div><div class="lead">${lead(r,u)}</div>${c.svg}<div style="margin-top:10px">${slideTable(r,u)}</div></div>`}
+ else $('#slides').innerHTML='<div class="sgrid">'+R.map((r,i)=>{const p=parts(r,u),c=stackChart(WHY.periods,p.P,p.gap,u,420,210,true,'w:'+r.name),j=lastIdx(r);return `<div class="slide" data-i="${i}"><b>${esc(r.name)}</b> <span class="mut small">${fmt(p.gap[j],u)} at ${esc(WHY.periods[j])}</span>${c.svg}</div>`}).join('')+'</div>';
+ wireTips()}
+$('#prev').onclick=()=>{CUR=(CUR-1+WHY.results.length)%WHY.results.length;drawWhy()};$('#next').onclick=()=>{CUR=(CUR+1)%WHY.results.length;drawWhy()};
+$('#pick').onchange=()=>{CUR=+$('#pick').value;drawWhy()};$('#dots').onclick=e=>{const s=e.target.closest('[data-i]');if(s){CUR=+s.dataset.i;drawWhy()}};
+$('#slides').onclick=e=>{const s=e.target.closest('.sgrid .slide');if(s){CUR=+s.dataset.i;$('#view').value='one';drawWhy()}};['#units','#view'].forEach(s=>$(s).onchange=drawWhy);
+document.addEventListener('keydown',e=>{if($('#t-why').hidden||!WHY||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#prev').click()});
+$('#wcsv').onclick=()=>{if(!WHY)return;const rows=[['result','part','period','B - A','% of A']];
+ WHY.results.forEach(r=>{const ps=WHY.drivers.map((d,i)=>[d.label,r.c[i]]).filter(x=>x[1]);ps.push(['others',r.others],['interaction',r.inter],['total (B - A)',r.gap]);ps.forEach(([l,v])=>v.forEach((x,j)=>rows.push([r.name,l,WHY.periods[j],x,x==null||!r.a[j]?'':x/Math.abs(r.a[j])*100])))});
+ saveText(rows.map(csvRow).join('\n'),'why_did_it_move.csv')};
+$('#whtml').onclick=()=>download('/api/slides',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(whyBody())},'why_did_it_move.html');
+// ---------- 4. full report
+$('#rep').onclick=async()=>{const t=performance.now();$('#rep').disabled=true;
+ try{await download(`/api/report?importance=${$('#r-imp').value}&embed=${$('#r-embed').value}&focus=${encodeURIComponent($('#r-focus').value)}`,null,'scenario_report.html');$('#repmsg').textContent=`Built in ${((performance.now()-t)/1000).toFixed(0)}s; check your downloads.`}finally{$('#rep').disabled=false}};
+</script></body></html>

@@ -118,5 +118,44 @@ class ImpactExplain(unittest.TestCase):
                 self.assertAlmostEqual(parts[k], g, delta=2e-5 * (1 + abs(g)), msg=k)   # the CSV keeps 6 digits
 
 
+class App(unittest.TestCase):
+    def test_upload_load_explain(self):
+        import json
+        import threading
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+        from app.server import Session, make_handler
+        sess = Session()
+        srv = ThreadingHTTPServer(('127.0.0.1', 0), make_handler(sess, '<html></html>'))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        url = 'http://127.0.0.1:%d' % srv.server_address[1]
+
+        def call(path, data=None, raw=False):
+            body = data if isinstance(data, bytes) else (json.dumps(data).encode() if data is not None else None)
+            with urllib.request.urlopen(urllib.request.Request(url + path, data=body,
+                                        method='POST' if body is not None else 'GET')) as r:
+                return r.read() if raw else json.loads(r.read())
+        try:
+            for role, f in (('a', 'baseline.csv'), ('b', 'alt_scenario.xlsx'), ('eq', 'equations.txt')):
+                with open(os.path.join(MACRO, f), 'rb') as fh:
+                    call('/api/upload?role=%s&name=%s' % (role, f), fh.read())
+            s = call('/api/load', {})
+            self.assertEqual(s['nshocks'], 4)
+            top = call('/api/top?n=5')
+            self.assertEqual(len(top['rows']), 5)
+            v = call('/api/var?n=FHPI.IOH')
+            self.assertIn('cols', v['dec'])
+            d = call('/api/shocks_for', {'results': 'FHPI.IOH'})
+            self.assertEqual(sorted(d['drivers']), ['AF:FC$.IUSA', 'FOIL', 'FRFED'])
+            r = call('/api/explain', {'drivers': '\n'.join(d['drivers']), 'results': 'FHPI.IOH'})
+            c = dict(zip([x['label'] for x in r['drivers']], [c[-1] for c in r['results'][0]['c']]))
+            self.assertAlmostEqual(c['add-factor on FC$.IUSA'], -1.389, places=2)
+            self.assertIn(b'FHPI.IOH', call('/api/top.csv', raw=True))
+        finally:
+            srv.shutdown()
+            import shutil
+            shutil.rmtree(sess.dir, ignore_errors=True)
+
+
 if __name__ == '__main__':
     unittest.main()
