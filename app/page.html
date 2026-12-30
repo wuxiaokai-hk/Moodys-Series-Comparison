@@ -56,6 +56,9 @@ pre.eq{white-space:pre-wrap;word-break:break-word;background:var(--card);border:
 .task h3{margin:0 0 4px;font-size:16px}.task p{margin:0 0 10px;color:var(--mut)}.task .ex{font-size:12.5px;color:var(--mut)}
 .task.off{opacity:.45;cursor:default;box-shadow:none;border-color:var(--line)}
 .task input{margin-top:6px;width:100%}
+.st{display:inline-block;border-radius:5px;padding:0 6px;font-size:11.5px;font-weight:700}
+.st.ok{background:#d1fae5;color:#065f46}.st.mismatch{background:#fed7aa;color:#7c2d12}.st.cannot{background:#fecaca;color:#7f1d1d}.st.exogenous{background:#e0e7ff;color:#3730a3}
+textarea.eqed{height:90px}
 #status{position:fixed;right:16px;bottom:16px;max-width:520px;background:var(--fg);color:var(--bg);border-radius:10px;padding:10px 14px;font-size:12.5px;display:none;z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 #status .spin{display:inline-block;width:10px;height:10px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;margin-right:7px}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -63,7 +66,7 @@ pre.eq{white-space:pre-wrap;word-break:break-word;background:var(--card);border:
 #tip td{padding:1px 6px;border:0}
 </style></head><body>
 <header><h1>Scenario app</h1><div class="mut small" id="sub">Upload two scenarios and the equations. Everything runs on this computer.</div>
-<nav><button data-t="files" class="on">Files</button><button data-t="home" disabled>⌂ Start</button><button data-t="diff" disabled>Compare</button><button data-t="var" disabled>A variable</button><button data-t="why" disabled>Why did results move</button><button data-t="drv" disabled>What a driver moves</button><button data-t="rep" disabled>Full report</button></nav></header>
+<nav><button data-t="files" class="on">Files</button><button data-t="home" disabled>⌂ Start</button><button data-t="chk" disabled>Check equations</button><button data-t="diff" disabled>Compare</button><button data-t="var" disabled>A variable</button><button data-t="why" disabled>Why did results move</button><button data-t="drv" disabled>What a driver moves</button><button data-t="rep" disabled>Full report</button></nav></header>
 <main>
 <!-- ============ 1. files -->
 <section id="t-files">
@@ -72,6 +75,10 @@ pre.eq{white-space:pre-wrap;word-break:break-word;background:var(--card);border:
   <div class="drop" data-role="b"><b>Scenario B</b><span class="mut small">The scenario to explain. Same formats.</span><br><input type="file" multiple accept=".csv,.tsv,.txt,.xlsx,.xlsm"><div class="files"></div></div>
   <div class="drop" data-role="eq" id="d-eq"><b>Equations</b><span class="mut small">EViews text: .txt .prg .eq .mod, one or more files. Without them you still get the main differences.</span><br><input type="file" multiple><div class="files"></div></div>
  </div>
+ <div class="card" style="margin-top:12px"><b>An equation that does not give back the data</b> <span class="mut small">(each formula is computed from the data and compared with the variable's own values, in both scenarios)</span>
+  <div style="margin-top:6px"><label><input type="radio" name="mode" value="auto" checked> <b>decide from the model</b>: if most equations need an add-factor, keep them all; otherwise treat the ones that do not match as exogenous</label><br>
+  <label><input type="radio" name="mode" value="exog"> treat that variable as <b>exogenous</b>: take its path from the data (models without add-factors, e.g. the loan model)</label><br>
+  <label><input type="radio" name="mode" value="keep"> <b>keep</b> the equation: the difference is its add-factor (models with add-factors, e.g. Moody's)</label></div></div>
  <details><summary>More options</summary>
   <div class="bar"><label><input type="checkbox" id="spliteq"> The equations differ between A and B</label></div>
   <div class="grid3" id="eqab" hidden>
@@ -93,6 +100,7 @@ pre.eq{white-space:pre-wrap;word-break:break-word;background:var(--card);border:
    <label>Add-factor suffix<input type="text" id="o-af_suffix" value="_A"></label>
    <label>Geography separator<select id="o-geo_sep"><option value="auto">auto</option><option value=".">. (FGDP.ICAN)</option><option value="_">_ (FGDP_ICAN)</option></select></label>
    <label>Keep only (optional)<input type="text" id="o-target" placeholder="e.g. ICAN or *_ICAN: and what feeds it"></label>
+   <label>Equation check tolerance<select id="o-tol"><option value="1e-6">0.0001% of the level</option><option value="1e-5">0.001%</option><option value="1e-4" selected>0.01% (default)</option><option value="1e-3">0.1%</option><option value="1e-2">1%</option></select></label>
   </div>
  </details>
  <div class="bar" style="margin-top:14px"><button class="btn pri" id="load">Load →</button><span id="loadmsg" class="mut"></span></div>
@@ -100,9 +108,10 @@ pre.eq{white-space:pre-wrap;word-break:break-word;background:var(--card);border:
 </section>
 <!-- ============ start: choose what to do -->
 <section id="t-home" hidden>
- <div id="homesum" class="card"></div>
+ <div id="homesum" class="card"></div><div id="homechk"></div>
  <h2>What do you want to do?</h2>
  <div class="cards">
+  <div class="task need-eq" data-go="chk"><h3>Check the equations</h3><p>Which equations give back the data, which do not (and are treated as exogenous or kept), and which use functions I do not know. Define the functions, or write an equation out yourself.</p><div class="ex">Done first, every time you load.</div></div>
   <div class="task" data-go="diff"><h3>Compare the scenarios</h3><p>What changed most between A and B, and what the scenario itself changed (assumptions, add-factors, equations).</p><div class="ex">A ranking you can search and filter, then any variable's details. Download as CSV.</div></div>
   <div class="task" data-go="var"><h3>Look up a variable</h3><p>One variable: its equation, A and B over time, and where its gap comes from (each input and the add-factor).</p><input type="text" id="h-var" list="names" placeholder="name, e.g. FGDP$.IUSA" onclick="event.stopPropagation()"></div>
   <div class="task need-eq" data-go="why"><h3>Why did these results move?</h3><p>Pick drivers and results: how much of each result's change comes from each driver. One slide per result.</p><div class="ex">Or let it list every scenario shock behind your results.</div></div>
@@ -111,6 +120,20 @@ pre.eq{white-space:pre-wrap;word-break:break-word;background:var(--card);border:
  </div>
 </section>
 <datalist id="names"></datalist>
+<!-- ============ check the equations -->
+<section id="t-chk" hidden>
+ <div class="card" id="c-sum"></div>
+ <div class="bar"><b>Not giving back the data:</b>
+  <label><input type="radio" name="cmode" value="auto"> decide from the model</label><label><input type="radio" name="cmode" value="exog"> treat as exogenous</label><label><input type="radio" name="cmode" value="keep"> keep (add-factor)</label>
+  <span class="mut small">tolerance</span><select id="c-tol"><option value="1e-6">0.0001%</option><option value="1e-5">0.001%</option><option value="1e-4">0.01%</option><option value="1e-3">0.1%</option><option value="1e-2">1%</option></select>
+  <span style="flex:1"></span><button class="btn" id="c-csv">Download the check (CSV)</button><button class="btn" id="c-txt">Download the equations as used</button></div>
+ <div id="c-edit"></div>
+ <div id="c-funcs"></div>
+ <div id="c-bad"></div>
+ <div id="c-cannot"></div>
+ <div id="c-exog"></div>
+ <details id="c-okd"><summary id="c-oks"></summary><div class="bar"><input type="text" id="c-find" placeholder="find an equation" style="min-width:240px"></div><div class="tw" id="c-ok"></div></details>
+</section>
 <!-- ============ compare -->
 <section id="t-diff" hidden>
  <div id="sumline" class="card"></div>
@@ -182,7 +205,7 @@ const sh=v=>v==null?'':Math.round(v*100)+'%';
 // ---------- tabs
 $$('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 let TOPDONE=false,FROMCMP=false;
-function tab(t){$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['files','home','diff','var','why','drv','rep'].forEach(x=>$('#t-'+x).hidden=x!==t);
+function tab(t){$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));['files','home','chk','diff','var','why','drv','rep'].forEach(x=>$('#t-'+x).hidden=x!==t);if(t==='chk')loadCheck();
  if(t==='why'&&WHY)drawWhy();if(t==='diff'&&!TOPDONE){TOPDONE=true;loadTop().then(loadShocks)}scrollTo(0,0)}
 // ---------- talking to the app
 async function api(path,opt){const r=await fetch(path,opt);if(!r.ok)throw new Error(r.status+' '+r.statusText);return r.json()}
@@ -203,24 +226,89 @@ $$('.drop').forEach(d=>{const r=d.dataset.role,inp=d.querySelector('input[type=f
  d.querySelector('.files').onclick=async e=>{const a=e.target.closest('[data-rm]');if(!a)return;const st=await api('/api/remove?role='+r+'&name='+encodeURIComponent(a.dataset.rm),{method:'POST'});showFiles(st.files)}});
 $('#spliteq').onchange=()=>{$('#eqab').hidden=!$('#spliteq').checked;$('#d-eq').style.opacity=$('#spliteq').checked?.4:1};
 api('/api/status').then(st=>{showFiles(st.files);if(st.files.eqa.length||st.files.eqb.length){$('#spliteq').checked=true;$('#spliteq').onchange()}});
-$('#load').onclick=async()=>{const o={};['name_a','name_b','start','end','sheet','af_suffix','geo_sep','target'].forEach(k=>o[k]=$('#o-'+k).value.trim());
+$('#load').onclick=async()=>{const o={};['name_a','name_b','start','end','sheet','af_suffix','geo_sep','target','tol'].forEach(k=>o[k]=$('#o-'+k).value.trim());o.mode=document.querySelector('input[name=mode]:checked').value;
  $('#load').disabled=true;$('#loadmsg').textContent='';busy(true);const t=performance.now();
  try{const s=await post('/api/load',o);if(s.error){$('#loadmsg').innerHTML='<span class="warn">'+esc(s.error)+'</span>';return}
   SUM=s;$('#loadmsg').textContent=`Loaded in ${((performance.now()-t)/1000).toFixed(1)}s.`;afterLoad()}
  catch(e){$('#loadmsg').innerHTML='<span class="warn">'+esc(e.message)+'</span>'}finally{$('#load').disabled=false;busy(false)}};
-function afterLoad(){const s=SUM;TOPDONE=false;WHY=null;$('#whyout').hidden=true;$$('nav button').forEach(b=>b.disabled=false);
+function chkLine(s){const c=s.check;if(!c||!s.has_eqs)return'';const tot=c.ok+c.mismatch+c.cannot+c.auto+c.you+c.file;
+ const parts=[`<b>${c.ok.toLocaleString()}</b> of ${tot.toLocaleString()} give back the data`];
+ const dn=k=>k===1?'does not and is':'do not and are';if(c.auto)parts.push(`<b>${c.auto}</b> ${dn(c.auto)} treated as exogenous`);if(c.mismatch)parts.push(`<b>${c.mismatch}</b> ${dn(c.mismatch)} kept${s.effective==='keep'?' (the difference is the add-factor)':' by you'}`);
+ if(c.cannot)parts.push(`<b>${c.cannot}</b> cannot be computed`+(s.unknown.length?` (functions I do not know: <b>${s.unknown.map(esc).join(', ')}</b>)`:''));if(c.you)parts.push(`${c.you} set exogenous by you`);if(c.file)parts.push(`${c.file} exogenous from your list`);
+ return 'Equations: '+parts.join(' · ')+'.'}
+function afterLoad(){const s=SUM;TOPDONE=false;WHY=null;CHK=null;$('#whyout').hidden=true;$$('nav button').forEach(b=>b.disabled=false);
  if(!s.has_eqs){['why','drv'].forEach(t=>$('nav button[data-t='+t+']').disabled=true);$$('.need-eq').forEach(c=>c.classList.add('off'))}else $$('.need-eq').forEach(c=>c.classList.remove('off'));
  api('/api/names').then(d=>{if(d.names)$('#names').innerHTML=d.names.map(n=>'<option value="'+esc(n)+'">').join('')});
  $('#sub').textContent=`${s.b} vs ${s.a} · window ${s.window[0]} – ${s.window[1]}`;
  const line=`<b>${esc(s.b)}</b> vs <b>${esc(s.a)}</b>, window ${esc(s.window[0])} – ${esc(s.window[1])}: <b>${s.differ.toLocaleString()}</b> of ${s.series.toLocaleString()} series differ. `+(s.has_eqs?`${s.eqs.toLocaleString()} equations, ${s.evaluable.toLocaleString()} can be computed.`:'No equations were loaded: you can compare and look up variables, but not ask why.');
  $('#sum').innerHTML='<div class="card">'+line+' <a href="#" id="tohome">Choose what to do →</a></div>';$('#tohome').onclick=e=>{e.preventDefault();tab('home')};
  $('#sumline').innerHTML=line;$('#homesum').innerHTML=line;
+ const cl=chkLine(s),problems=s.check&&(s.check.auto||s.check.cannot||(s.check.mismatch&&s.effective!=='keep'));
+ $('#homechk').innerHTML=cl?`<div class="card" style="border-color:${problems?'#f79009':'var(--line)'}">${cl} <a href="#" id="tochk">${problems?'Look at them →':'See the check →'}</a></div>`:'';if($('#tochk'))$('#tochk').onclick=e=>{e.preventDefault();tab('chk')};
+ if(s.check&&s.has_eqs){const tot=s.check.ok+s.check.mismatch+s.check.auto;if(s.effective==='exog'&&tot>20&&s.check.auto>0.5*tot)$('#homechk').insertAdjacentHTML('beforeend','<div class="card warn small">Most equations do not give back the data exactly. That is what a model with add-factors looks like (e.g. Moody\'s): if so, choose <b>keep</b> on the Check equations tab, or everything will be exogenous.</div>')}
  $('#f-type').innerHTML='<option value="">all types</option>'+Object.entries(s.kinds).filter(([k,v])=>v).map(([k,v])=>`<option value="${k}">${k} · ${esc(v)}</option>`).join('');
  $('#f-geo').innerHTML='<option value="">all geographies</option>'+s.geos.map(g=>`<option>${esc(g)}</option>`).join('');$('#f-geo').hidden=!s.geos.length;
- tab('home')}
+ tab(problems?'chk':'home')}
 async function loadShocks(){if(!SUM.has_eqs){$('#shocks').innerHTML='<div class="mut small" style="padding:8px">Needs the equations.</div>';return}
  const s=await api('/api/shocks');if(s.error){$('#shocks').innerHTML='<div class="warn small" style="padding:8px">'+esc(s.error)+'</div>';return}
  $('#shocks').innerHTML='<table><thead><tr><th>Variable</th><th>Type</th><th>Starts</th><th class="n">Largest gap</th><th class="n">%</th></tr></thead><tbody>'+s.shocks.map(r=>`<tr class="cl" data-v="${esc(r[0])}"><td><b>${esc(r[0])}</b><div class="small mut">${esc(r[1])}</div></td><td><span class="tag ${r[2]}" title="${esc(r[3])}">${r[2]}</span></td><td>${esc(r[4])}</td><td class="n">${fmt(r[5])}</td><td class="n">${pct(r[6])}</td></tr>`).join('')+'</tbody></table>'+(s.nshocks>s.shocks.length?`<div class="small mut" style="padding:6px">${s.nshocks-s.shocks.length} more in the CSV (type X, F, A, Q).</div>`:'')}
+// ---------- check the equations
+let CHK=null,EDIT=null;
+const wpct=v=>v==null?'':(v*100<0.01?(v*100).toExponential(1):(v*100).toFixed(v*100<1?3:2))+'%';
+async function loadCheck(force){if(CHK&&!force){drawCheck();return}const d=await api('/api/check');if(d.error){$('#c-sum').innerHTML=esc(d.error);return}CHK=d;drawCheck()}
+function eqRow(r,acts){return `<tr data-n="${esc(r.n)}"><td><b>${esc(r.n)}</b>${r.edited?' <span class="st exogenous" title="you wrote this equation">edited</span>':''}<div class="small mut">${esc(r.desc)}</div></td><td><code class="small">${esc(r.text.length>160?r.text.slice(0,159)+'…':r.text)}</code>${r.why?'<div class="small warn">'+esc(r.why)+'</div>':''}</td>`+
+ (r.worst!=null&&r.status!=='ok'&&r.status!=='cannot'||r.reason==='auto'?`<td class="n">${wpct(r.worst)}<div class="small mut">${esc(r.at||'')} · ${esc(r.which||'')}</div></td>`:'<td></td>')+`<td style="white-space:nowrap">${acts}</td></tr>`}
+const B=(a,l,cls)=>`<button class="btn small" data-a="${a}"${cls?' style="'+cls+'"':''}>${l}</button>`;
+function drawCheck(){const d=CHK,c=d.counts,R=d.rows;
+ $('#c-sum').innerHTML=chkLine(Object.assign({},SUM,{check:c,unknown:Object.keys(d.unknown),mode:d.mode}))+` <span class="mut small">Each formula is computed from the data (its inputs and lags as in the files, no add-factor), period by period over ${esc(SUM.window[0])} – ${esc(SUM.window[1])}, and compared with the variable's values, in A and in B. Tolerance: ${wpct(d.tol)} of the level.</span>`+(d.mode==='auto'?`<div class="small" style="margin-top:4px">Decided from the model: ${d.effective==='keep'?'most equations need an add-factor to give back the data, so they are all <b>kept</b> (a model with add-factors, like Moody\'s).':'most equations give back the data, so the ones that do not are treated as <b>exogenous</b> (a model without add-factors, like the loan model).'}</div>`:'');
+ $$('input[name=cmode]').forEach(i=>i.checked=i.value===d.mode);$('#c-tol').value=String(d.tol).replace('0.0001','1e-4').replace('0.001','1e-3').replace('0.01','1e-2');[...$('#c-tol').options].forEach(o=>{if(+o.value===d.tol)$('#c-tol').value=o.value});
+ const th=`<thead><tr><th>Variable</th><th>Equation</th><th class="n">Largest difference</th><th></th></tr></thead>`;
+ // functions
+ const unk=Object.entries(d.unknown);let fh='';
+ if(unk.length||d.funcs.length){fh=`<h3>Functions I do not know</h3>`;
+  if(unk.length)fh+=`<div class="tw" style="max-height:240px"><table><thead><tr><th>Function</th><th>Used in</th></tr></thead><tbody>${unk.map(([f,vs])=>`<tr><td><b>${esc(f)}</b></td><td class="small">${vs.slice(0,12).map(esc).join(', ')}${vs.length>12?' and '+(vs.length-12)+' more':''}</td></tr>`).join('')}</tbody></table></div>`;
+  else fh+='<div class="small mut">All functions are known now.</div>';
+  const tmpl=unk.map(([f])=>f.replace(/^@/,'')+'(X) = ').filter(t=>!d.funcs.some(x=>x.toUpperCase().startsWith(t.split('(')[0])));
+  fh+=`<div class="small" style="margin-top:8px">Define each one once, in the same formula language as the equations: <code>NAME(X) = expression in X</code>, or with more arguments <code>NAME(X, N) = …</code>. Lags work: <code>YOY(X) = X / X(-4) - 1</code>, <code>GAP(X) = LOG(X) - LOG(X(-11))</code>. The definitions are put into every equation that uses them.</div>
+   <textarea class="eqed" id="c-fdefs" spellcheck="false">${esc(d.funcs.concat(tmpl).join('\n'))}</textarea>${d.func_errors.length?'<div class="small warn">'+d.func_errors.map(([l,e])=>esc(l)+': '+esc(e)).join('<br>')+'</div>':''}
+   <div class="bar"><button class="btn pri" id="c-fapply">Use these definitions</button>${d.defined.length?'<span class="small mut">Defined: '+d.defined.map(esc).join(', ')+'</span>':''}</div>`}
+ $('#c-funcs').innerHTML=fh;if($('#c-fapply'))$('#c-fapply').onclick=()=>act('funcs',{funcs:$('#c-fdefs').value});
+ const bad=R.filter(r=>r.status==='mismatch'||(r.status==='exogenous'&&r.reason==='auto'));
+ $('#c-bad').innerHTML=bad.length?`<h3>Do not give back the data (${bad.length})</h3><div class="small mut">The formula and the data differ by more than the tolerance. ${d.effective==='exog'?'They are treated as <b>exogenous</b> (their path is taken from the data), unless you keep them.':'They are <b>kept</b>: the difference is read as their add-factor.'} Edit one to correct it, then test it.</div><div class="tw"><table>${th}<tbody>${bad.map(r=>eqRow(r,(r.status==='exogenous'?`<span class="st exogenous">exogenous</span> `+B('keep','keep the equation'):`<span class="st mismatch">kept</span> `+B('exog','treat as exogenous'))+' '+B('edit','edit')+(r.edited?' '+B('undo','original'):''))).join('')}</tbody></table></div>`:'';
+ const cn=R.filter(r=>r.status==='cannot');
+ $('#c-cannot').innerHTML=cn.length?`<h3>Cannot be computed (${cn.length})</h3><div class="small mut">Their values are taken as given from the data. Define the missing functions above, or write the equation out yourself.</div><div class="tw"><table>${th}<tbody>${cn.map(r=>eqRow(r,B('edit','write it out')+(r.edited?' '+B('undo','original'):''))).join('')}</tbody></table></div>`:'';
+ const ex=R.filter(r=>r.status==='exogenous'&&r.reason!=='auto');
+ $('#c-exog').innerHTML=ex.length?`<h3>Exogenous by choice (${ex.length})</h3><div class="tw" style="max-height:300px"><table>${th}<tbody>${ex.map(r=>eqRow(r,`<span class="st exogenous">${r.reason==='you'?'by you':'from your list'}</span> `+(r.reason==='you'?B('auto','use the equation'):''))).join('')}</tbody></table></div>`:'';
+ const ok=R.filter(r=>r.status==='ok');$('#c-oks').textContent=`Give back the data (${ok.length.toLocaleString()})`;drawOk();
+ wireCheck()}
+function drawOk(){const q=$('#c-find').value.trim().toUpperCase(),ok=CHK.rows.filter(r=>r.status==='ok'&&(!q||r.n.includes(q)||r.text.toUpperCase().includes(q)));
+ $('#c-ok').innerHTML=`<table><tbody>${ok.slice(0,300).map(r=>eqRow(r,'<span class="st ok">ok</span> '+B('edit','edit')+' '+B('exog','treat as exogenous')+(r.edited?' '+B('undo','original'):''))).join('')}</tbody></table>${ok.length>300?'<div class="small mut" style="padding:6px">Showing 300 of '+ok.length.toLocaleString()+': type to find one.</div>':''}`;wireCheck()}
+$('#c-find').addEventListener('input',()=>drawOk());
+function wireCheck(){$$('#t-chk [data-a]').forEach(b=>b.onclick=()=>{const n=b.closest('[data-n]').dataset.n,a=b.dataset.a;
+ if(a==='edit')return openEdit(n);if(a==='undo')return act('edit',{n,text:''});act('choice',{n,choice:a==='auto'?'':a})})}
+async function act(what,body){busy(true);try{const d=await post('/api/check/'+what,body);if(d.error){alert(d.error);return}CHK=d.check;SUM=d.summary;TOPDONE=false;WHY=null;$('#whyout').hidden=true;
+ const s=SUM;$('#homechk').innerHTML=chkLine(s)?`<div class="card">${chkLine(s)}</div>`:'';drawCheck();if(EDIT&&what==='edit')closeEdit()}finally{busy(false)}}
+$$('input[name=cmode]').forEach(i=>i.onchange=()=>act('settings',{mode:i.value}));$('#c-tol').onchange=()=>act('settings',{tol:$('#c-tol').value});
+$('#c-csv').onclick=()=>download('/api/check.csv',null,'equation_check.csv');$('#c-txt').onclick=()=>download('/api/equations.txt',null,'equations_as_used.txt');
+function openEdit(n){const r=CHK.rows.find(x=>x.n===n);EDIT=n;
+ $('#c-edit').innerHTML=`<div class="card" style="border-color:var(--a)"><h3 style="margin-top:0">Write the equation for ${esc(n)}</h3><div class="small mut">Same language as the equation files, e.g. <code>DLOG(Y) = 0.01 + 0.3 * DLOG(Y(-1)) + 0.2 * DLOG(X)</code>. Test it first: it is computed from the data and compared with ${esc(n)}'s values in A and B. Then use it.</div>
+  <textarea class="eqed" id="e-text" spellcheck="false">${esc(r?r.text:'')}</textarea><div class="bar"><button class="btn" id="e-test">Test</button><button class="btn pri" id="e-use">Use this equation</button>${r&&r.edited?'<button class="btn" id="e-undo">Back to the original</button>':''}<button class="btn" id="e-close">Cancel</button></div><div id="e-out"></div></div>`;
+ $('#e-test').onclick=testEdit;$('#e-use').onclick=()=>act('edit',{n,text:$('#e-text').value});$('#e-close').onclick=closeEdit;if($('#e-undo'))$('#e-undo').onclick=()=>act('edit',{n,text:''});
+ $('#c-edit').scrollIntoView({behavior:'smooth'});$('#e-text').focus()}
+function closeEdit(){EDIT=null;$('#c-edit').innerHTML=''}
+async function testEdit(){busy(true);let d;try{d=await post('/api/check/test',{n:EDIT,text:$('#e-text').value})}finally{busy(false)}
+ if(d.error||d.status==='cannot'&&!d.a){$('#e-out').innerHTML='<div class="warn">'+esc(d.error||d.why)+'</div>';return}
+ const lab={ok:'gives back the data',mismatch:'does not give back the data',cannot:'cannot be computed'};
+ let h=`<div style="margin:6px 0"><span class="st ${d.status}">${esc(lab[d.status])}</span>${d.warn?' <span class="warn small">'+esc(d.warn)+'</span>':''}</div>`;
+ ['a','b'].forEach(w=>{const x=d[w];h+=`<div class="small"><b>${w==='a'?esc(SUM.a)+' (A)':esc(SUM.b)+' (B)'}</b>: ${x.status==='cannot'?'<span class="warn">'+esc(x.why)+'</span>':'largest difference '+wpct(x.worst)+(x.at?' in '+esc(x.at):'')}</div>`;
+  if(x.fit&&x.fit.length)h+=fitChart(d.periods,x.data,x.fit)});
+ $('#e-out').innerHTML=h}
+function fitChart(P,data,fit){const W=560,H=150,ml=56,mr=8,mt=8,mb=20,iw=W-ml-mr,ih=H-mt-mb;const v=[...data,...fit].filter(x=>x!=null&&isFinite(x));if(!v.length)return'';let lo=Math.min(...v),hi=Math.max(...v);if(hi===lo){hi+=1;lo-=1}const pd=(hi-lo)*.08;lo-=pd;hi+=pd;
+ const X=i=>ml+i*iw/Math.max(1,P.length-1),Y=y=>mt+(hi-y)/(hi-lo)*ih,path=s=>{let d='';s.forEach((y,i)=>{if(y!=null&&isFinite(y))d+=(d?'L':'M')+X(i).toFixed(1)+','+Y(y).toFixed(1)});return d};
+ let g='';for(let k=0;k<=3;k++){const y=lo+(hi-lo)*k/3;g+=`<line x1="${ml}" x2="${W-mr}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="${ml-4}" y="${Y(y)+4}" text-anchor="end" font-size="10" fill="var(--mut)">${num(y)}</text>`}
+ const ev=Math.max(1,Math.ceil(P.length/6));P.forEach((p,i)=>{if(i%ev===0)g+=`<text x="${X(i)}" y="${H-5}" text-anchor="middle" font-size="10" fill="var(--mut)">${esc(p)}</text>`});
+ g+=`<path d="${path(data)}" fill="none" stroke="var(--fg)" stroke-width="2"/><path d="${path(fit)}" fill="none" stroke="var(--b)" stroke-width="2" stroke-dasharray="5 3"/>`;
+ return `<div class="small"><span>━ the data</span> &nbsp; <span style="color:var(--b)">╍ the formula</span></div><svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block">${g}</svg>`}
 // ---------- 2. differences
 let tmr=null;['#f-match','#f-type','#f-geo','#f-n'].forEach(s=>$(s).addEventListener(s==='#f-match'?'input':'change',()=>{clearTimeout(tmr);tmr=setTimeout(loadTop,250)}));
 const filt=()=>`match=${encodeURIComponent($('#f-match').value)}&type=${$('#f-type').value}&geo=${encodeURIComponent($('#f-geo').value)}`;

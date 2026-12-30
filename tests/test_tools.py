@@ -160,5 +160,58 @@ class App(unittest.TestCase):
             shutil.rmtree(sess.dir, ignore_errors=True)
 
 
+class EquationCheck(unittest.TestCase):
+    """The loan demo: one wrong coefficient (DEPOSITS) and one unknown function (YOY in COMMERCIAL)."""
+    LOAN = os.path.join(ROOT, 'demos', 'loan')
+
+    def setUp(self):
+        from engine.formulas import define_functions
+        define_functions([])
+
+    def tearDown(self):
+        from engine.formulas import define_functions
+        define_functions([])
+
+    def _model(self):
+        return model(['--a', os.path.join(self.LOAN, 'base.csv'), '--b', os.path.join(self.LOAN, 'adverse.csv'),
+                      '--eq', os.path.join(self.LOAN, 'equations.txt')])
+
+    def test_finds_the_wrong_equation_and_the_unknown_function(self):
+        from engine.check import check_model
+        c = check_model(self._model())
+        st = {r['n']: r['status'] for r in c['rows']}
+        self.assertEqual(st['DEPOSITS'], 'mismatch')
+        self.assertEqual(st['COMMERCIAL'], 'cannot')
+        self.assertEqual(c['unknown'], {'YOY': ['COMMERCIAL']})
+        self.assertEqual(sum(1 for v in st.values() if v == 'ok'), 5)
+
+    def test_a_defined_function_is_used(self):
+        from engine.check import check_model
+        from engine.formulas import define_functions
+        self.assertEqual(define_functions(['YOY(X) = X / X(-4) - 1']), [])
+        st = {r['n']: r['status'] for r in check_model(self._model())['rows']}
+        self.assertEqual(st['COMMERCIAL'], 'ok')
+
+    def test_app_treats_the_wrong_one_as_exogenous_and_takes_an_edit(self):
+        import shutil
+        from app.server import Session, build
+        s = Session()
+        try:
+            for role, f in (('a', 'base.csv'), ('b', 'adverse.csv'), ('eq', 'equations.txt')):
+                os.makedirs(os.path.join(s.dir, role), exist_ok=True)
+                shutil.copy(os.path.join(self.LOAN, f), os.path.join(s.dir, role))
+            build(s)                                     # mode 'auto': most equations fit -> exogenous
+            self.assertEqual(s.check['effective'], 'exog')
+            self.assertIn('DEPOSITS', s.M.exog)
+            s.funcs = ['YOY(X) = X / X(-4) - 1']
+            s.edits['DEPOSITS'] = ('DLOG(DEPOSITS) = 0.0005 + 0.25 * DLOG(DEPOSITS(-1)) + 0.30 * DLOG(YD(-1))'
+                                   ' + 0.45 * DLOG(MORTGAGE(-1))')
+            build(s)
+            self.assertEqual(s.check['counts']['ok'], 7)
+            self.assertNotIn('DEPOSITS', s.M.exog)
+        finally:
+            shutil.rmtree(s.dir, ignore_errors=True)
+
+
 if __name__ == '__main__':
     unittest.main()

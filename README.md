@@ -4,7 +4,7 @@ Two tools for EViews-style macro models (any vendor or in-house), working on ~20
 
 | Tool | Question it answers | Guide |
 |---|---|---|
-| `scenario_app.py` | All of it in one page: upload A, B and the equations in your browser, then choose: compare, look up a variable, why results moved, what a driver moves, or the full report. Everything downloads. | [docs/app.md](docs/app.md) |
+| `scenario_app.py` | All of it in one page: upload A, B and the equations in your browser, the equations are checked against the data first (wrong ones treated as exogenous, unknown functions reported for you to define, any equation editable); then choose: compare, look up a variable, why results moved, what a driver moves, or the full report. Everything downloads. | [docs/app.md](docs/app.md) |
 | `scenario_compare.py` | What changed between scenario A and B, where does each variable's gap come from, which shocks matter? Interactive report, local server, terminal commands. | [docs/scenario_compare.md](docs/scenario_compare.md) |
 | `impact_explain.py` | For the results I choose, how much of the change comes from each driver I choose? One slide per result. | [docs/impact_explain.md](docs/impact_explain.md) |
 
@@ -35,6 +35,7 @@ engine/               shared by both tools
   data.py               one scenario's series
   formulas.py           EViews formulas: parser, evaluator (@functions), compiler
   equations.py          reading equation files
+  check.py              checking each equation against the data
   graph.py              loops, layers, groups on the equation network
   model.py              the Model: gaps, contributions, add-factors, the solver
   fmt.py, build.py      formatting; building a Model from the options
@@ -52,6 +53,7 @@ Copy or pull the whole folder: the launchers need `engine/` and their tool's fol
 
 - [demos/pages/macro_report.html](demos/pages/macro_report.html): scenario_compare on a toy national + 50-state model (oil +30%, policy rate +100bp, two add-factors)
 - [demos/pages/impact_macro.html](demos/pages/impact_macro.html): impact_explain on the same model, 4 drivers and 52 results
+- `demos/loan/`: a small loan / deposit system with one wrong equation and one unknown function, for trying the equation check in the app
 - [demos/pages/bank_report.html](demos/pages/bank_report.html): a bank stress model without geographies, with equations that differ between A and B
 
 ### More on the demos

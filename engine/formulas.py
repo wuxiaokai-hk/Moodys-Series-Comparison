@@ -921,3 +921,121 @@ def _eviews_extra(f, args, get, lo, hi, ppy):
                 res[t] = _STAT1['MEAN' if st == 'MEAN' else st](acc)
         return [res[t] if 0 <= t < T else NAN for t in range(lo, hi + 1)]
     return None
+
+
+# ---- functions the user defines, e.g. "YOY(X) = X / X(-4) - 1": expanded into the formulas when they are read
+USER_FUNCS = {}
+
+
+def define_functions(lines):
+    """Replace the user's function definitions with these lines ("NAME(A, B) = expression", one per line).
+    Returns a list of (line, error) for the lines that could not be read."""
+    USER_FUNCS.clear()
+    bad = []
+    for ln in lines:
+        ln = ln.strip()
+        if not ln or ln.startswith(("'", '#')):
+            continue
+        m = re.match(r'^\s*@?([A-Za-z_][\w$.]*)\s*\(([^()]*)\)\s*=\s*(.+)$', ln)
+        if not m:
+            bad.append((ln, 'write it as NAME(X) = expression, e.g. YOY(X) = X / X(-4) - 1'))
+            continue
+        name = m.group(1).upper()
+        params = [p.strip().upper() for p in m.group(2).split(',') if p.strip()]
+        try:
+            body = parse_expr(tokenize(m.group(3)))
+        except ParseError as e:
+            bad.append((ln, str(e)))
+            continue
+        if not params:
+            bad.append((ln, 'name at least one argument, e.g. %s(X)' % name))
+            continue
+        USER_FUNCS[name] = (params, body, ln)
+    return bad
+
+
+def _shift(node, k):
+    """The same expression k periods later (k < 0: earlier): every variable's lag moves by k."""
+    if not k or not isinstance(node, tuple):
+        return node
+    if node[0] == 'var':
+        return ('var', node[1], node[2] + k)
+    if node[0] == 'neg':
+        return ('neg', _shift(node[1], k))
+    if node[0] == 'bin':
+        return ('bin', node[1], _shift(node[2], k), _shift(node[3], k))
+    if node[0] == 'call':
+        return ('call', node[1], [_shift(a, k) for a in node[2]])
+    return node
+
+
+def expand_user(node, depth=0):
+    """Replace calls to the user's functions by their bodies, the arguments put in (lags included:
+    X(-1) inside YOY applied to GDP becomes GDP(-1))."""
+    if not USER_FUNCS or not isinstance(node, tuple) or depth > 20:
+        return node
+    k = node[0]
+    if k == 'neg':
+        return ('neg', expand_user(node[1], depth))
+    if k == 'bin':
+        return ('bin', node[1], expand_user(node[2], depth), expand_user(node[3], depth))
+    if k == 'call':
+        args = [expand_user(a, depth) for a in node[2]]
+        f = USER_FUNCS.get(node[1].lstrip('@'))
+        if f and len(args) == len(f[0]):
+            sub = dict(zip(f[0], args))
+
+            def put(n):
+                if not isinstance(n, tuple):
+                    return n
+                if n[0] == 'var' and n[1] in sub:
+                    return _shift(sub[n[1]], n[2])
+                if n[0] == 'neg':
+                    return ('neg', put(n[1]))
+                if n[0] == 'bin':
+                    return ('bin', n[1], put(n[2]), put(n[3]))
+                if n[0] == 'call':
+                    return ('call', n[1], [put(a) for a in n[2]])
+                return n
+            return expand_user(put(f[1]), depth + 1)
+        return ('call', node[1], args)
+    return node
+
+
+def unknown_functions(node, cache={}):
+    """Names of the functions in this expression that the evaluator does not know (and nobody defined)."""
+    out = []
+
+    def probe(name):
+        if name in cache:
+            return cache[name]
+        known = False
+        for nargs in (1, 2, 3, 0):
+            try:
+                evaluate(('call', name, [('num', 1.0)] * nargs), lambda v: [1.0] * 400, 10, 10, 4)
+                known = True
+            except EvalError as e:
+                if not str(e).startswith('unsupported function'):
+                    known = True
+            except Exception:
+                known = True
+            if known:
+                break
+        cache[name] = known
+        return known
+
+    def walk(n):
+        if not isinstance(n, tuple):
+            return
+        if n[0] == 'call':
+            if not probe(n[1]) and n[1].lstrip('@') not in USER_FUNCS and n[1] not in out:
+                out.append(n[1])
+            for a in n[2]:
+                walk(a)
+        elif n[0] == 'neg':
+            walk(n[1])
+        elif n[0] == 'bin':
+            walk(n[2])
+            walk(n[3])
+    walk(node)
+    return out

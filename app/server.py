@@ -23,6 +23,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
 from engine.build import build_model, load_exog
+from engine.check import check_model, test_one
+from engine.equations import parse_equation_line
+from engine.formulas import USER_FUNCS, define_functions
 from engine.fmt import KIND_TEXT, _r
 from compare.commands import _formula_af
 from compare.report import build_report
@@ -45,6 +48,15 @@ class Session:
         self.lock = threading.Lock()
         self.log = []
         self.busy = ''
+        # the equation check: settings and what the user changed (kept while the app runs)
+        self.opts = {}
+        self.mode = 'auto'          # an equation that does not give back the data: 'exog', 'keep' (add-factor) or
+        #                             'auto' (keep them if most equations need an add-factor, else exogenous)
+        self.tol = 1e-4
+        self.funcs = []             # the user's function definitions, one line each
+        self.edits = {}             # variable -> the equation the user wrote instead
+        self.choice = {}            # variable -> 'exog' (treat as exogenous) or 'keep' (keep its equation)
+        self.check = None
 
     def files(self, role):
         d = os.path.join(self.dir, role)
@@ -93,6 +105,99 @@ def _model_args(sess, o):
     return a
 
 
+def build(sess):
+    """Build the model from the uploads and the user's changes, check every equation against the data and,
+    in 'exog' mode, treat the ones that do not give back the data as exogenous."""
+    ferr = define_functions(sess.funcs)
+    args = _model_args(sess, sess.opts)
+    if sess.edits:
+        d = os.path.join(sess.dir, '_edits')
+        os.makedirs(d, exist_ok=True)
+        f = os.path.join(d, 'edited_equations.txt')
+        with open(f, 'w', encoding='utf-8') as fh:
+            fh.write('\n'.join(sess.edits.values()) + '\n')
+        for k in ('eq', 'eq_a', 'eq_b'):          # last file wins: the edits replace the originals
+            if getattr(args, k):
+                setattr(args, k, getattr(args, k) + [f])
+    up_exog = list(args.exog or [])
+    mine = sorted(n for n, c in sess.choice.items() if c == 'exog')
+    args.exog = up_exog + mine or None
+    M, eqstats, fails = build_model(args)
+    chk = check_model(M, sess.tol)
+    auto = {}
+    eff = sess.mode
+    if eff == 'auto':
+        c = _counts(chk['rows'])
+        eff = 'keep' if c['mismatch'] > 0.5 * max(1, c['ok'] + c['mismatch']) else 'exog'
+    if eff == 'exog' and M.has_eqs:
+        auto = {r['n']: r for r in chk['rows'] if r['status'] == 'mismatch' and sess.choice.get(r['n']) != 'keep'}
+        if auto:
+            sess.say('%d equations do not give back the data: treated as exogenous' % len(auto))
+            args.exog = up_exog + mine + sorted(auto)
+            M, eqstats, fails = build_model(args)
+            chk = check_model(M, sess.tol)
+    up = set(load_exog(up_exog))
+    for r in chk['rows']:
+        n = r['n']
+        r['edited'] = n in sess.edits
+        if r['status'] == 'exogenous':
+            a = auto.get(n)
+            r['reason'] = 'auto' if a else ('you' if n in mine else ('file' if n in up else 'model'))
+            if a:
+                r.update(worst=a['worst'], at=a['at'], which=a['which'])
+        elif r['status'] == 'mismatch':
+            r['reason'] = 'keep'
+    chk.update(mode=sess.mode, effective=eff, funcs=sess.funcs, func_errors=ferr, fails=fails[:30],
+               defined=sorted(USER_FUNCS), counts=_counts(chk['rows']))
+    sess.M, sess.eqstats, sess.args, sess.check = M, eqstats, args, chk
+    sess.args.key_list = None
+    return M
+
+
+def _counts(rows):
+    c = {'ok': 0, 'mismatch': 0, 'cannot': 0, 'auto': 0, 'you': 0, 'file': 0}
+    for r in rows:
+        if r['status'] == 'exogenous':
+            k = r.get('reason') or 'file'
+            c[k if k in c else 'file'] += 1
+        else:
+            c[r['status']] += 1
+    return c
+
+
+def _check_payload(sess):
+    chk = sess.check
+    rows = [{k: (_r(v, 4) if k in ('worst', 'worst_a', 'worst_b') else v) for k, v in r.items()} for r in chk['rows']]
+    for r in rows:
+        r['desc'] = sess.M.desc.get(r['n'], '')
+        if r['n'] in sess.edits:
+            r['text'] = sess.edits[r['n']]
+    return {'rows': rows, 'unknown': chk['unknown'], 'tol': chk['tol'], 'mode': chk['mode'],
+            'effective': chk['effective'], 'funcs': chk['funcs'],
+            'func_errors': chk['func_errors'], 'counts': chk['counts'], 'fails': chk['fails'],
+            'defined': chk['defined'], 'edits': sess.edits}
+
+
+def _test_text(sess, n, text):
+    """Try an equation the user wrote, without changing anything."""
+    M = sess.M
+    define_functions(sess.funcs)
+    e = parse_equation_line(text, 'typed')
+    if e is None or isinstance(e, tuple):
+        return {'status': 'cannot', 'why': 'cannot read it as an equation: write it as  LEFT = RIGHT'}
+    out = {'target': e.target}
+    if n and e.target != n:
+        out['warn'] = 'this equation computes %s, not %s' % (e.target, n)
+    for w in ('a', 'b'):
+        r = test_one(M, e.target, e, w, sess.tol)
+        out[w] = {'status': r['status'], 'worst': _r(r['worst'], 4), 'at': r['at'], 'why': r['why'],
+                  'fit': [_r(v) for v in r.get('fit', [])], 'data': [_r(v) for v in r.get('data', [])]}
+    order = {'ok': 0, 'mismatch': 1, 'cannot': 2}
+    out['status'] = max(out['a']['status'], out['b']['status'], key=lambda x: order[x])
+    out['periods'] = M.labels[M.ws:M.we + 1]
+    return out
+
+
 def _summary(sess):
     """What was loaded: quick, nothing is analysed until you choose what to do."""
     M = sess.M
@@ -100,7 +205,10 @@ def _summary(sess):
     geos = sorted({M.geo(n) for n in M.differs} - {''})
     return {'a': M.A.label, 'b': M.B.label, 'window': [M.labels[M.ws], M.labels[M.we]],
             'series': len(set(M.a) | set(M.b)), 'differ': len(M.differs), 'eqs': len(M.eqs), 'evaluable': ne,
-            'has_eqs': bool(M.has_eqs), 'geos': geos,
+            'has_eqs': bool(M.has_eqs) or bool(sess.check and sess.check['rows']), 'geos': geos,
+            'check': sess.check['counts'] if sess.check else None,
+            'unknown': sorted(sess.check['unknown']) if sess.check else [], 'mode': sess.mode,
+            'effective': sess.check['effective'] if sess.check else sess.mode,
             'periods': M.labels[max(0, M.ws - CONTEXT):M.we + 1], 'wstart': M.ws - max(0, M.ws - CONTEXT),
             'kinds': KIND_TEXT}
 
@@ -246,6 +354,31 @@ def make_handler(sess, page):
             if not self._need_model():
                 return
             M = sess.M
+            if p == '/api/check':
+                return self._json(_check_payload(sess))
+            if p == '/api/check.csv':
+                f = io.StringIO()
+                w = csv.writer(f)
+                w.writerow(['variable', 'description', 'status', 'why / reason', 'largest difference (share of level)',
+                            'when', 'scenario', 'edited', 'equation'])
+                for r in _check_payload(sess)['rows']:
+                    w.writerow([r['n'], r['desc'], r['status'], r.get('why') or r.get('reason', ''), r.get('worst'),
+                                r.get('at'), r.get('which'), 'yes' if r.get('edited') else '', r['text']])
+                return self._send(f.getvalue(), 'text/csv', name='equation_check.csv')
+            if p == '/api/equations.txt':
+                lines = ["' Equations as used by the app (%s)" % time.strftime('%Y-%m-%d %H:%M')]
+                if sess.funcs:
+                    lines += ["'", "' Functions defined in the app (expanded into the equations below):"]
+                    lines += ["'   " + ln for ln in sess.funcs]
+                for r in sess.check['rows']:
+                    t = sess.edits.get(r['n'], r['text'])
+                    note = {'exogenous': ' (treated as exogenous)', 'cannot': ' (cannot be computed)'}.get(r['status'], '')
+                    if r['n'] in sess.edits:
+                        note += ' (edited in the app)'
+                    if note:
+                        lines.append("' %s:%s" % (r['n'], note))
+                    lines.append(t)
+                return self._send('\n'.join(lines) + '\n', 'text/plain', name='equations_as_used.txt')
             if p == '/api/names':
                 return self._json({'names': sorted(set(M.a) | set(M.b))})
             if p == '/api/shocks':
@@ -357,15 +490,54 @@ def make_handler(sess, page):
                     return self._json({'error': 'Upload scenario A and scenario B first.'})
 
                 def go():
-                    args = _model_args(sess, o)
-                    M, eqstats, fails = build_model(args)
-                    sess.M, sess.eqstats, sess.args = M, eqstats, args
-                    sess.args.key_list = load_exog(args.key) if args.key else None
+                    sess.opts = o
+                    sess.mode = o.get('mode') if o.get('mode') in ('exog', 'keep', 'auto') else sess.mode
+                    try:
+                        sess.tol = float(o.get('tol') or sess.tol)
+                    except ValueError:
+                        pass
+                    build(sess)
                     self._json(_summary(sess))
-                return self._work('Loading the files', go)
+                return self._work('Loading and checking the equations', go)
             if not self._need_model():
                 return
             M = sess.M
+            if p.startswith('/api/check/'):
+                act = p[len('/api/check/'):]
+                if act == 'test':
+                    return self._work('Testing the equation', lambda: self._json(
+                        _test_text(sess, o.get('n', '').strip().upper(), o.get('text', ''))))
+                if act == 'settings':
+                    if o.get('mode') in ('exog', 'keep', 'auto'):
+                        sess.mode = o['mode']
+                    try:
+                        sess.tol = float(o.get('tol', sess.tol))
+                    except (TypeError, ValueError):
+                        pass
+                elif act == 'funcs':
+                    sess.funcs = [ln for ln in str(o.get('funcs', '')).splitlines() if ln.strip()]
+                elif act == 'edit':
+                    n, text = o.get('n', '').strip().upper(), str(o.get('text', '')).strip()
+                    if text:
+                        e = parse_equation_line(text, 'typed')
+                        if e is None or isinstance(e, tuple):
+                            return self._json({'error': 'cannot read it as an equation: write it as  LEFT = RIGHT'})
+                        sess.edits[e.target] = text
+                    else:
+                        sess.edits.pop(n, None)
+                elif act == 'choice':
+                    n, c = o.get('n', '').strip().upper(), o.get('choice', '')
+                    if c in ('exog', 'keep'):
+                        sess.choice[n] = c
+                    else:
+                        sess.choice.pop(n, None)
+                else:
+                    return self.send_error(404)
+
+                def go():
+                    build(sess)
+                    self._json({'summary': _summary(sess), 'check': _check_payload(sess)})
+                return self._work('Re-checking the equations', go)
             if p == '/api/explain':
                 return self._work('Explaining', lambda: self._json(explain(
                     M, split_tokens([o.get('drivers', '')]), split_tokens([o.get('results', '')]),

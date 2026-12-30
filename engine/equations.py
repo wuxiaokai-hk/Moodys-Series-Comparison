@@ -4,7 +4,7 @@ import re
 from collections import Counter
 
 from engine.files import read_grid
-from engine.formulas import EXCLUDE, FUNCS, ParseError, ast_has, ast_vars, parse_expr, tokenize
+from engine.formulas import EXCLUDE, FUNCS, ParseError, ast_has, ast_vars, expand_user, parse_expr, tokenize
 
 
 def ast_text(node):
@@ -198,8 +198,8 @@ def parse_equation_line(raw, source):
                 break
         if eqi > 0:
             try:
-                lhs = parse_expr(toks[:eqi])
-                rhs = parse_expr(toks[eqi + 1:])
+                lhs = expand_user(parse_expr(toks[:eqi]))
+                rhs = expand_user(parse_expr(toks[eqi + 1:]))
             except ParseError as e:
                 lhs = rhs = None
                 why = str(e)

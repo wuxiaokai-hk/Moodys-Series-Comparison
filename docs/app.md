@@ -14,6 +14,28 @@ Drop or choose the files:
 
 *More options*: separate equations for A and B (when B changes equations), a descriptions CSV, a list of variables set by the modeller, names for A and B, the window, the XLSX sheet, the add-factor suffix, the geography separator, and "keep only" (a geography code or wildcard: only those variables and what feeds them). Then press **Load**.
 
+## First: the equations are checked
+
+Every time you load, each equation is computed from the data (its inputs and its own lags as in the files, no add-factor), period by period over the window, and compared with the variable's values, in scenario A and in scenario B. Each equation then either:
+
+- **gives back the data** (within the tolerance, 0.01% of the level by default);
+- **does not give back the data:** either the difference is its add-factor (models like Moody's), or the equation is wrong or out of date (models without add-factors, like the loan model). The *Files* tab decides what happens to these:
+  - **decide from the model** (default): if most equations need an add-factor, they are all kept; otherwise the ones that do not match are treated as exogenous;
+  - **treat as exogenous:** the variable's path is taken from the data, so shocks pass through it unchanged;
+  - **keep:** the difference is read as the equation's add-factor.
+- **cannot be computed:** a function I do not know, coefficients `C(i)` not filled in, or missing data. Its values are taken as given from the data.
+
+The **Check equations** tab lists them:
+
+- **Functions I do not know:** each unknown function and the equations that use it. Define each one once, in the same formula language: `YOY(X) = X / X(-4) - 1`, `GAP(X) = LOG(X) - LOG(X(-11))`, `NAME(X, N) = ...`. The definition is put into every equation that uses it (lags included: `YOY(BINV(-1))` becomes `BINV(-1) / BINV(-5) - 1`).
+- **Edit any equation:** write it out, press **Test** to see the formula against the data in A and B (a small chart), then **Use this equation**. **Back to the original** undoes it.
+- **Treat as exogenous / keep the equation** for any one variable, whatever the setting.
+- **Downloads:** the check as CSV, and the equations as used (with your definitions and edits) as a text file.
+
+After a change everything is re-checked, and the other tabs work from the corrected model. If problems are found, the app opens on this tab after loading.
+
+`demos/loan/` is a small loan / deposit system for trying it: the deposits equation has a wrong coefficient (0.30 in the file, 0.45 in the data), and commercial loans use `YOY`, which you define. `python demos/make_demo_loan.py` writes it.
+
 ## After loading: choose what to do
 
 Loading only reads the files. Then a start page asks what you want, and only that is worked out:
