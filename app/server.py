@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, quote, urlparse
 from engine.build import build_model, load_exog
 from engine.check import check_model, test_one
 from engine.equations import parse_equation_line
-from engine.formulas import USER_FUNCS, define_functions
+from engine.formulas import USER_FUNCS, define_functions, unknown_functions
 from engine.fmt import KIND_TEXT, _r
 from compare.commands import _formula_af
 from compare.report import build_report
@@ -53,6 +53,7 @@ class Session:
         self.mode = 'auto'          # an equation that does not give back the data: 'exog', 'keep' (add-factor) or
         #                             'auto' (keep them if most equations need an add-factor, else exogenous)
         self.tol = 1e-4
+        self.do_check = True        # first check that the results are consistent with the formulas
         self.funcs = []             # the user's function definitions, one line each
         self.edits = {}             # variable -> the equation the user wrote instead
         self.choice = {}            # variable -> 'exog' (treat as exogenous) or 'keep' (keep its equation)
@@ -123,6 +124,8 @@ def build(sess):
     mine = sorted(n for n, c in sess.choice.items() if c == 'exog')
     args.exog = up_exog + mine or None
     M, eqstats, fails = build_model(args)
+    if not sess.do_check:
+        return _skip_check(sess, M, eqstats, args, ferr, fails)
     chk = check_model(M, sess.tol)
     auto = {}
     eff = sess.mode
@@ -154,6 +157,29 @@ def build(sess):
     return M
 
 
+def _skip_check(sess, M, eqstats, args, ferr, fails):
+    """Loaded without the check: only the equations that use a function nobody defined are set aside (they
+    cannot be computed, so the solver leaves them alone and their values come from the data)."""
+    unknown = {}
+    for n, e in M.eqs.items():
+        unk = unknown_functions(e.rhs) + unknown_functions(e.lhs)
+        if unk:
+            for f in dict.fromkeys(unk):
+                unknown.setdefault(f, []).append(n)
+            if e.evaluable:
+                e.evaluable = False
+                e.why = 'uses %s I do not know: %s' % ('a function' if len(set(unk)) == 1 else 'functions',
+                                                       ', '.join(dict.fromkeys(unk)))
+    M._dd.clear()
+    M._resid.clear()
+    sess.M, sess.eqstats, sess.args = M, eqstats, args
+    sess.args.key_list = None
+    sess.check = {'rows': [], 'unknown': unknown, 'tol': sess.tol, 'mode': sess.mode, 'effective': sess.mode,
+                  'funcs': sess.funcs, 'func_errors': ferr, 'fails': fails[:30], 'defined': sorted(USER_FUNCS),
+                  'counts': None, 'skipped': True}
+    return M
+
+
 def _counts(rows):
     c = {'ok': 0, 'mismatch': 0, 'cannot': 0, 'auto': 0, 'you': 0, 'file': 0}
     for r in rows:
@@ -175,6 +201,7 @@ def _check_payload(sess):
     return {'rows': rows, 'unknown': chk['unknown'], 'tol': chk['tol'], 'mode': chk['mode'],
             'effective': chk['effective'], 'funcs': chk['funcs'],
             'func_errors': chk['func_errors'], 'counts': chk['counts'], 'fails': chk['fails'],
+            'skipped': chk.get('skipped', False),
             'defined': chk['defined'], 'edits': sess.edits}
 
 
@@ -491,6 +518,7 @@ def make_handler(sess, page):
 
                 def go():
                     sess.opts = o
+                    sess.do_check = o.get('check', True) not in (False, '0', 0, 'false')
                     sess.mode = o.get('mode') if o.get('mode') in ('exog', 'keep', 'auto') else sess.mode
                     try:
                         sess.tol = float(o.get('tol') or sess.tol)
@@ -514,6 +542,8 @@ def make_handler(sess, page):
                         sess.tol = float(o.get('tol', sess.tol))
                     except (TypeError, ValueError):
                         pass
+                    if 'check' in o:
+                        sess.do_check = o['check'] not in (False, '0', 0, 'false')
                 elif act == 'funcs':
                     sess.funcs = [ln for ln in str(o.get('funcs', '')).splitlines() if ln.strip()]
                 elif act == 'edit':

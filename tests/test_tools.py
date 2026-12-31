@@ -212,6 +212,23 @@ class EquationCheck(unittest.TestCase):
         finally:
             shutil.rmtree(s.dir, ignore_errors=True)
 
+    def test_check_can_be_switched_off(self):
+        import shutil
+        from app.server import Session, build
+        s = Session()
+        try:
+            for role, f in (('a', 'base.csv'), ('b', 'adverse.csv'), ('eq', 'equations.txt')):
+                os.makedirs(os.path.join(s.dir, role), exist_ok=True)
+                shutil.copy(os.path.join(self.LOAN, f), os.path.join(s.dir, role))
+            s.do_check = False
+            M = build(s)
+            self.assertTrue(s.check['skipped'])
+            self.assertEqual(s.check['unknown'], {'YOY': ['COMMERCIAL']})
+            self.assertFalse(M.eqs['COMMERCIAL'].evaluable)       # set aside, so the solver does not trip on it
+            self.assertNotIn('DEPOSITS', M.exog)                  # nothing else changed
+        finally:
+            shutil.rmtree(s.dir, ignore_errors=True)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -16,7 +16,9 @@ Drop or choose the files:
 
 ## First: the equations are checked
 
-Every time you load, each equation is computed from the data (its inputs and its own lags as in the files, no add-factor), period by period over the window, and compared with the variable's values, in scenario A and in scenario B. Each equation then either:
+*Files* has a switch, **First check that the results are consistent with the formulas**, on by default. Untick it to load a big model faster; the *Check equations* tab then offers **Check the equations now**. Even without the check, equations that use a function nobody defined are set aside (their values come from the data), so nothing else breaks.
+
+With the check on, every time you load, each equation is computed from the data (its inputs and its own lags as in the files, no add-factor), period by period over the window, and compared with the variable's values, in scenario A and in scenario B. Each equation then either:
 
 - **gives back the data** (within the tolerance, 0.01% of the level by default);
 - **does not give back the data:** either the difference is its add-factor (models like Moody's), or the equation is wrong or out of date (models without add-factors, like the loan model). The *Files* tab decides what happens to these:
