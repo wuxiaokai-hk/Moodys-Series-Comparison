@@ -488,6 +488,8 @@ def evaluate(node, get, lo, hi, ppy):
     if k == 'call':
         f = node[1].lstrip('@')
         args = node[2]
+        if f in USER_PY:
+            return _call_python(f, args, get, lo, hi, ppy)
         if f in ('LOG', 'LN'):
             return [_log(v) for v in evaluate(args[0], get, lo, hi, ppy)]
         if f == 'EXP':
@@ -1002,6 +1004,185 @@ def expand_user(node, depth=0):
     return node
 
 
+# ---- functions the user writes in Python: def YOY(x): return x / x.shift(4) - 1
+USER_PY = {}
+
+
+class Series:
+    """A series as a Python function sees it: one value per period from the first period of the data,
+    NaN = missing. Arithmetic works value by value (x / x.shift(4) - 1), numpy accepts it (np.log(x)),
+    and x[t] is the value in period t."""
+    __slots__ = ('v',)
+
+    def __init__(self, values):
+        self.v = [float(x) if x is not None else NAN for x in values]
+
+    def __len__(self):
+        return len(self.v)
+
+    def __iter__(self):
+        return iter(self.v)
+
+    def __getitem__(self, i):
+        return Series(self.v[i]) if isinstance(i, slice) else self.v[i]
+
+    def __array__(self, dtype=None, copy=None):
+        import numpy as np
+        return np.array(self.v, dtype=dtype or float)
+
+    def __repr__(self):
+        return 'Series(%s)' % self.v
+
+    def _op(self, o, f):
+        def safe(a, b):
+            try:
+                r = f(a, b)
+                return NAN if isinstance(r, complex) else r
+            except (ZeroDivisionError, OverflowError, ValueError):
+                return NAN
+        if isinstance(o, (Series, list, tuple)) or hasattr(o, 'tolist'):
+            ov = o.v if isinstance(o, Series) else (o.tolist() if hasattr(o, 'tolist') else list(o))
+            if len(ov) != len(self.v):
+                raise EvalError('series of different lengths (%d and %d)' % (len(self.v), len(ov)))
+            return Series(safe(a, b) for a, b in zip(self.v, ov))
+        return Series(safe(a, o) for a in self.v)
+
+    def __add__(self, o): return self._op(o, lambda a, b: a + b)
+    def __radd__(self, o): return self._op(o, lambda a, b: b + a)
+    def __sub__(self, o): return self._op(o, lambda a, b: a - b)
+    def __rsub__(self, o): return self._op(o, lambda a, b: b - a)
+    def __mul__(self, o): return self._op(o, lambda a, b: a * b)
+    def __rmul__(self, o): return self._op(o, lambda a, b: b * a)
+    def __truediv__(self, o): return self._op(o, lambda a, b: a / b)
+    def __rtruediv__(self, o): return self._op(o, lambda a, b: b / a)
+    def __pow__(self, o): return self._op(o, lambda a, b: a ** b)
+    def __rpow__(self, o): return self._op(o, lambda a, b: b ** a)
+    def __neg__(self): return Series(-a for a in self.v)
+    def __abs__(self): return Series(abs(a) for a in self.v)
+    def __lt__(self, o): return self._op(o, lambda a, b: NAN if a != a or b != b else float(a < b))
+    def __gt__(self, o): return self._op(o, lambda a, b: NAN if a != a or b != b else float(a > b))
+    def __le__(self, o): return self._op(o, lambda a, b: NAN if a != a or b != b else float(a <= b))
+    def __ge__(self, o): return self._op(o, lambda a, b: NAN if a != a or b != b else float(a >= b))
+
+    def shift(self, k=1):
+        """The value k periods earlier (like pandas: x.shift(4) is x four periods ago)."""
+        k = int(k)
+        n = len(self.v)
+        if k >= 0:
+            return Series([NAN] * min(k, n) + self.v[:max(0, n - k)])
+        return Series(self.v[-k:] + [NAN] * min(-k, n))
+
+    lag = shift
+
+    def lead(self, k=1):
+        return self.shift(-k)
+
+    def diff(self, k=1):
+        return self - self.shift(k)
+
+    def pct_change(self, k=1):
+        return self / self.shift(k) - 1
+
+    def log(self):
+        return Series(_log(a) for a in self.v)
+
+    def exp(self):
+        return Series(_exp(a) for a in self.v)
+
+    def tolist(self):
+        return list(self.v)
+
+    @property
+    def values(self):
+        return list(self.v)
+
+
+def _as_series(x):
+    return x if isinstance(x, Series) else Series(x.tolist() if hasattr(x, 'tolist') else x)
+
+
+def _py_namespace():
+    import builtins
+    ns = {'__builtins__': builtins, 'math': math, 'nan': NAN, 'NAN': NAN, 'Series': Series,
+          'lag': lambda x, k=1: _as_series(x).shift(k), 'lead': lambda x, k=1: _as_series(x).shift(-k),
+          'diff': lambda x, k=1: _as_series(x).diff(k), 'pct': lambda x, k=1: _as_series(x).pct_change(k),
+          'log': lambda x: _as_series(x).log() if hasattr(x, '__len__') else _log(x),
+          'exp': lambda x: _as_series(x).exp() if hasattr(x, '__len__') else _exp(x),
+          'sqrt': lambda x: Series(_sq(a) for a in _as_series(x)) if hasattr(x, '__len__') else _sq(x),
+          'iif': lambda c, a, b: Series((NAN if cc != cc else (aa if cc else bb)) for cc, aa, bb in zip(
+              _as_series(c), _as_series(a) if hasattr(a, '__len__') else [a] * len(c),
+              _as_series(b) if hasattr(b, '__len__') else [b] * len(c)))}
+    try:
+        import numpy
+        ns['np'] = ns['numpy'] = numpy
+    except ImportError:
+        pass
+    return ns
+
+
+def define_python(code):
+    """Read the user's Python functions. Every top-level `def NAME(...)` becomes the function NAME (any case)
+    in the equations. Returns (names, errors)."""
+    import ast as _ast
+    USER_PY.clear()
+    code = (code or '').replace('\t', '    ')
+    if not code.strip():
+        return [], []
+    try:
+        tree = _ast.parse(code)
+    except SyntaxError as e:
+        return [], [('line %s' % e.lineno, 'Python cannot read it: %s' % e.msg)]
+    ns = _py_namespace()
+    try:
+        exec(compile(tree, '<your functions>', 'exec'), ns)
+    except Exception as e:
+        return [], [('running your code', '%s: %s' % (type(e).__name__, e))]
+    names = []
+    for node in tree.body:
+        if isinstance(node, (_ast.FunctionDef,)) and not node.name.startswith('_'):
+            USER_PY[node.name.upper()] = ns[node.name]
+            names.append(node.name.upper())
+    if not names:
+        return [], [('your code', 'no function found: write one as  def NAME(x): return ...')]
+    return names, []
+
+
+def _call_python(f, args, get, lo, hi, ppy):
+    """Call a Python function: each argument as a whole series from the first period up to `hi` (a plain
+    number stays a number); keep periods lo..hi of what it returns."""
+    fn = USER_PY[f]
+    vals = []
+    for a in args:
+        if a[0] == 'num':
+            vals.append(float(a[1]))
+        elif a[0] == 'neg' and a[1][0] == 'num':
+            vals.append(-float(a[1][1]))
+        elif a[0] == 'str':
+            vals.append(a[1])
+        else:
+            vals.append(Series(evaluate(a, get, 0, hi, ppy)))
+    try:
+        r = fn(*vals)
+    except EvalError:
+        raise
+    except Exception as e:
+        raise EvalError('your Python function %s failed: %s: %s' % (f, type(e).__name__, e))
+    if isinstance(r, Series):
+        r = r.v
+    elif hasattr(r, 'tolist'):
+        r = r.tolist()
+    if isinstance(r, (int, float)):
+        return [float(r)] * (hi - lo + 1)
+    try:
+        r = [float(x) if x is not None else NAN for x in r]
+    except (TypeError, ValueError):
+        raise EvalError('your Python function %s must return a series or a number' % f)
+    if len(r) != hi + 1:
+        raise EvalError('your Python function %s returned %d values, expected %d (one per period)'
+                        % (f, len(r), hi + 1))
+    return r[lo:hi + 1]
+
+
 def unknown_functions(node, cache={}):
     """Names of the functions in this expression that the evaluator does not know (and nobody defined)."""
     out = []
@@ -1028,7 +1209,8 @@ def unknown_functions(node, cache={}):
         if not isinstance(n, tuple):
             return
         if n[0] == 'call':
-            if not probe(n[1]) and n[1].lstrip('@') not in USER_FUNCS and n[1] not in out:
+            nm = n[1].lstrip('@')
+            if nm not in USER_FUNCS and nm not in USER_PY and n[1] not in out and not probe(n[1]):
                 out.append(n[1])
             for a in n[2]:
                 walk(a)

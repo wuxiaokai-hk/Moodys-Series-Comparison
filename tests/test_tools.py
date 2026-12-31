@@ -212,6 +212,25 @@ class EquationCheck(unittest.TestCase):
         finally:
             shutil.rmtree(s.dir, ignore_errors=True)
 
+    def test_python_functions(self):
+        from engine.check import check_model
+        from engine.formulas import define_python
+        try:
+            for code in ('def yoy(x):\n    return x / x.shift(4) - 1\n',
+                         'def YOY(x):\n    return [x[t] / x[t-4] - 1 if t >= 4 else nan for t in range(len(x))]\n'):
+                self.assertEqual(define_python(code), (['YOY'], []))
+                st = {r['n']: r['status'] for r in check_model(self._model())['rows']}
+                self.assertEqual(st['COMMERCIAL'], 'ok')
+            names, err = define_python('def YOY(x):\n    return x / x.shift(4) - 1 +\n')
+            self.assertEqual(names, [])
+            self.assertIn('cannot read', err[0][1])
+            define_python('def YOY(x):\n    return x.nope()\n')
+            r = {r['n']: r for r in check_model(self._model())['rows']}['COMMERCIAL']
+            self.assertEqual(r['status'], 'cannot')
+            self.assertIn('your Python function YOY failed', r['why'])
+        finally:
+            define_python('')
+
     def test_check_can_be_switched_off(self):
         import shutil
         from app.server import Session, build

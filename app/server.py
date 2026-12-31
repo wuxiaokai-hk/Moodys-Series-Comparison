@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, quote, urlparse
 from engine.build import build_model, load_exog
 from engine.check import check_model, test_one
 from engine.equations import parse_equation_line
-from engine.formulas import USER_FUNCS, define_functions, unknown_functions
+from engine.formulas import USER_FUNCS, define_functions, define_python, unknown_functions
 from engine.fmt import KIND_TEXT, _r
 from compare.commands import _formula_af
 from compare.report import build_report
@@ -33,7 +33,7 @@ from compare.report_data import _dec_payload
 from impact.explain import explain, split_tokens
 from impact.page import render as render_slides
 
-ROLES = ('a', 'b', 'eq', 'eqa', 'eqb', 'meta', 'exog')
+ROLES = ('a', 'b', 'eq', 'eqa', 'eqb', 'meta', 'exog', 'py')
 CONTEXT = 8                       # periods of history shown before the window
 
 
@@ -55,6 +55,7 @@ class Session:
         self.tol = 1e-4
         self.do_check = True        # first check that the results are consistent with the formulas
         self.funcs = []             # the user's function definitions, one line each
+        self.pycode = ''            # the user's Python functions (typed in the page; uploaded .py files are added)
         self.edits = {}             # variable -> the equation the user wrote instead
         self.choice = {}            # variable -> 'exog' (treat as exogenous) or 'keep' (keep its equation)
         self.check = None
@@ -110,6 +111,12 @@ def build(sess):
     """Build the model from the uploads and the user's changes, check every equation against the data and,
     in 'exog' mode, treat the ones that do not give back the data as exogenous."""
     ferr = define_functions(sess.funcs)
+    code = sess.pycode
+    for f in sess.files('py'):
+        with open(f, encoding='utf-8-sig', errors='replace') as fh:
+            code += '\n\n' + fh.read()
+    pynames, perr = define_python(code)
+    sess.py = (pynames, perr)
     args = _model_args(sess, sess.opts)
     if sess.edits:
         d = os.path.join(sess.dir, '_edits')
@@ -150,6 +157,7 @@ def build(sess):
                 r.update(worst=a['worst'], at=a['at'], which=a['which'])
         elif r['status'] == 'mismatch':
             r['reason'] = 'keep'
+    chk.update(py_names=pynames, py_errors=perr, pycode=sess.pycode, py_files=[os.path.basename(f) for f in sess.files('py')])
     chk.update(mode=sess.mode, effective=eff, funcs=sess.funcs, func_errors=ferr, fails=fails[:30],
                defined=sorted(USER_FUNCS), counts=_counts(chk['rows']))
     sess.M, sess.eqstats, sess.args, sess.check = M, eqstats, args, chk
@@ -174,7 +182,9 @@ def _skip_check(sess, M, eqstats, args, ferr, fails):
     M._resid.clear()
     sess.M, sess.eqstats, sess.args = M, eqstats, args
     sess.args.key_list = None
-    sess.check = {'rows': [], 'unknown': unknown, 'tol': sess.tol, 'mode': sess.mode, 'effective': sess.mode,
+    pynames, perr = getattr(sess, 'py', ([], []))
+    sess.check = {'py_names': pynames, 'py_errors': perr, 'pycode': sess.pycode,
+                  'py_files': [os.path.basename(f) for f in sess.files('py')], 'rows': [], 'unknown': unknown, 'tol': sess.tol, 'mode': sess.mode, 'effective': sess.mode,
                   'funcs': sess.funcs, 'func_errors': ferr, 'fails': fails[:30], 'defined': sorted(USER_FUNCS),
                   'counts': None, 'skipped': True}
     return M
@@ -201,7 +211,8 @@ def _check_payload(sess):
     return {'rows': rows, 'unknown': chk['unknown'], 'tol': chk['tol'], 'mode': chk['mode'],
             'effective': chk['effective'], 'funcs': chk['funcs'],
             'func_errors': chk['func_errors'], 'counts': chk['counts'], 'fails': chk['fails'],
-            'skipped': chk.get('skipped', False),
+            'skipped': chk.get('skipped', False), 'py_names': chk.get('py_names', []),
+            'py_errors': chk.get('py_errors', []), 'pycode': chk.get('pycode', ''), 'py_files': chk.get('py_files', []),
             'defined': chk['defined'], 'edits': sess.edits}
 
 
@@ -397,6 +408,13 @@ def make_handler(sess, page):
                 if sess.funcs:
                     lines += ["'", "' Functions defined in the app (expanded into the equations below):"]
                     lines += ["'   " + ln for ln in sess.funcs]
+                if sess.check.get('py_names'):
+                    lines += ["'", "' Functions written in Python (%s); the code is below:" % ', '.join(sess.check['py_names'])]
+                    lines += ["'   " + ln for ln in (sess.pycode or '').splitlines()]
+                    for f in sess.files('py'):
+                        lines += ["'   # from %s" % os.path.basename(f)]
+                        with open(f, encoding='utf-8-sig', errors='replace') as fh:
+                            lines += ["'   " + ln for ln in fh.read().splitlines()]
                 for r in sess.check['rows']:
                     t = sess.edits.get(r['n'], r['text'])
                     note = {'exogenous': ' (treated as exogenous)', 'cannot': ' (cannot be computed)'}.get(r['status'], '')
@@ -545,7 +563,10 @@ def make_handler(sess, page):
                     if 'check' in o:
                         sess.do_check = o['check'] not in (False, '0', 0, 'false')
                 elif act == 'funcs':
-                    sess.funcs = [ln for ln in str(o.get('funcs', '')).splitlines() if ln.strip()]
+                    if 'funcs' in o:
+                        sess.funcs = [ln for ln in str(o.get('funcs', '')).splitlines() if ln.strip()]
+                    if 'python' in o:
+                        sess.pycode = str(o.get('python') or '')
                 elif act == 'edit':
                     n, text = o.get('n', '').strip().upper(), str(o.get('text', '')).strip()
                     if text:

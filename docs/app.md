@@ -30,6 +30,20 @@ With the check on, every time you load, each equation is computed from the data 
 The **Check equations** tab lists them:
 
 - **Functions I do not know:** each unknown function and the equations that use it. Define each one once, in the same formula language: `YOY(X) = X / X(-4) - 1`, `GAP(X) = LOG(X) - LOG(X(-11))`, `NAME(X, N) = ...`. The definition is put into every equation that uses it (lags included: `YOY(BINV(-1))` becomes `BINV(-1) / BINV(-5) - 1`).
+- **… or in Python:** type ordinary Python functions in the box below, or read a `.py` file (also possible on the *Files* tab, under *More options*). Each `def NAME(...)` becomes the function NAME in the equations, in any case. Each argument arrives as a whole series, one value per period from the first period of the data (missing = `nan`), and a plain number stays a number; return a series of the same length, or one number. For example:
+
+  ```python
+  def YOY(x):
+      return x / x.shift(4) - 1            # x.shift(4): four periods earlier, as in pandas
+
+  def GAP(x, n=11):
+      return log(x) - log(lag(x, n))
+
+  def CAP(x, top):
+      return Series(min(v, top) for v in x)
+  ```
+
+  Arithmetic works value by value. Also available: `lag`, `lead`, `diff`, `pct`, `log`, `exp`, `sqrt`, `iif(cond, a, b)`, `math`, and `np` (numpy) when it is installed; numpy arrays and plain lists are accepted as results. A function that fails is reported on the equations that use it, with Python's message. The functions run on your computer, inside the app.
 - **Edit any equation:** write it out, press **Test** to see the formula against the data in A and B (a small chart), then **Use this equation**. **Back to the original** undoes it.
 - **Treat as exogenous / keep the equation** for any one variable, whatever the setting.
 - **Downloads:** the check as CSV, and the equations as used (with your definitions and edits) as a text file.

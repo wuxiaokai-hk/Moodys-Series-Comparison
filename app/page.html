@@ -89,7 +89,7 @@ textarea.eqed{height:90px}
   <div class="grid3" style="margin-top:10px">
    <div class="drop" data-role="meta"><b>Descriptions (optional)</b><span class="mut small">CSV with a name column and a description column.</span><br><input type="file"><div class="files"></div></div>
    <div class="drop" data-role="exog"><b>Set by the modeller (optional)</b><span class="mut small">A list of variables set exogenously although they have an equation.</span><br><input type="file"><div class="files"></div></div>
-   <div></div>
+   <div class="drop" data-role="py"><b>Python functions (optional)</b><span class="mut small">A .py file with functions the equations use, e.g. <code>def YOY(x): return x / x.shift(4) - 1</code>. You can also type them on the Check equations tab.</span><br><input type="file" multiple accept=".py,.txt"><div class="files"></div></div>
   </div>
   <div class="opts" style="margin-top:10px">
    <label>Name of A<input type="text" id="o-name_a" placeholder="file name"></label>
@@ -276,14 +276,23 @@ function drawCheck(){const d=CHK,c=d.counts,R=d.rows;
  const ok=R.filter(r=>r.status==='ok');$('#c-oks').textContent=`Give back the data (${ok.length.toLocaleString()})`;drawOk();
  wireCheck()}
 function drawFuncs(d){const unk=Object.entries(d.unknown);let fh='';
- if(unk.length||d.funcs.length){fh=`<h3>Functions I do not know</h3>`;
+ if(unk.length||d.funcs.length||d.py_names.length||d.pycode||d.py_errors.length){fh=`<h3>${unk.length?'Functions I do not know':'Your functions'}</h3>`;
   if(unk.length)fh+=`<div class="tw" style="max-height:240px"><table><thead><tr><th>Function</th><th>Used in</th></tr></thead><tbody>${unk.map(([f,vs])=>`<tr><td><b>${esc(f)}</b></td><td class="small">${vs.slice(0,12).map(esc).join(', ')}${vs.length>12?' and '+(vs.length-12)+' more':''}</td></tr>`).join('')}</tbody></table></div>`;
   else fh+='<div class="small mut">All functions are known now.</div>';
   const tmpl=unk.map(([f])=>f.replace(/^@/,'')+'(X) = ').filter(t=>!d.funcs.some(x=>x.toUpperCase().startsWith(t.split('(')[0])));
   fh+=`<div class="small" style="margin-top:8px">Define each one once, in the same formula language as the equations: <code>NAME(X) = expression in X</code>, or with more arguments <code>NAME(X, N) = …</code>. Lags work: <code>YOY(X) = X / X(-4) - 1</code>, <code>GAP(X) = LOG(X) - LOG(X(-11))</code>. The definitions are put into every equation that uses them.</div>
    <textarea class="eqed" id="c-fdefs" spellcheck="false">${esc(d.funcs.concat(tmpl).join('\n'))}</textarea>${d.func_errors.length?'<div class="small warn">'+d.func_errors.map(([l,e])=>esc(l)+': '+esc(e)).join('<br>')+'</div>':''}
-   <div class="bar"><button class="btn pri" id="c-fapply">Use these definitions</button>${d.defined.length?'<span class="small mut">Defined: '+d.defined.map(esc).join(', ')+'</span>':''}</div>`}
- $('#c-funcs').innerHTML=fh;if($('#c-fapply'))$('#c-fapply').onclick=()=>act('funcs',{funcs:$('#c-fdefs').value})}
+   <div class="bar"><button class="btn pri" id="c-fapply">Use these definitions</button>${d.defined.length?'<span class="small mut">Defined: '+d.defined.map(esc).join(', ')+'</span>':''}</div>
+   <h3 style="font-size:14px">… or in Python</h3>
+   <div class="small">Write ordinary Python functions; each <code>def NAME(...)</code> becomes the function NAME in the equations (any case). Each argument arrives as a <b>whole series</b>, one value per period from the first period of the data (missing = nan), and a number stays a number. Return a series of the same length, or one number. Lags: <code>x.shift(4)</code> (four periods earlier, as in pandas) or <code>lag(x, 4)</code>; also <code>diff</code>, <code>pct</code>, <code>log</code>, <code>exp</code>, <code>sqrt</code>, <code>iif(cond, a, b)</code>, <code>math</code>, and <code>np</code> (numpy) if it is installed. Arithmetic works value by value.</div>
+   <textarea class="eqed" id="c-py" spellcheck="false" style="height:170px" placeholder="${esc(pyTemplate(unk))}">${esc(d.pycode||'')}</textarea>
+   ${d.py_files.length?'<div class="small mut">Also read: '+d.py_files.map(esc).join(', ')+' (uploaded on the Files tab)</div>':''}
+   ${d.py_errors.length?'<div class="small warn">'+d.py_errors.map(([w,e])=>esc(w)+': '+esc(e)).join('<br>')+'</div>':''}
+   <div class="bar"><button class="btn pri" id="c-papply">Use these Python functions</button><label class="btn" style="cursor:pointer">Read a .py file<input type="file" id="c-pyfile" accept=".py,.txt" hidden></label>${d.py_names.length?'<span class="small mut">Python functions: '+d.py_names.map(esc).join(', ')+'</span>':''}</div>`}
+ $('#c-funcs').innerHTML=fh;if($('#c-fapply'))$('#c-fapply').onclick=()=>act('funcs',{funcs:$('#c-fdefs').value});
+ if($('#c-papply'))$('#c-papply').onclick=()=>act('funcs',{python:$('#c-py').value});
+ if($('#c-pyfile'))$('#c-pyfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();$('#c-py').value=($('#c-py').value.trim()?$('#c-py').value+'\n\n':'')+t}}
+function pyTemplate(unk){const ex=unk.length?unk.map(([f])=>f.replace(/^@/,'')):['YOY'];return ex.map(f=>f.toUpperCase()==='YOY'?'def YOY(x):\n    return x / x.shift(4) - 1':'def '+f+'(x):\n    return ...').join('\n\n')}
 function drawOk(){const q=$('#c-find').value.trim().toUpperCase(),ok=CHK.rows.filter(r=>r.status==='ok'&&(!q||r.n.includes(q)||r.text.toUpperCase().includes(q)));
  $('#c-ok').innerHTML=`<table><tbody>${ok.slice(0,300).map(r=>eqRow(r,'<span class="st ok">ok</span> '+B('edit','edit')+' '+B('exog','treat as exogenous')+(r.edited?' '+B('undo','original'):''))).join('')}</tbody></table>${ok.length>300?'<div class="small mut" style="padding:6px">Showing 300 of '+ok.length.toLocaleString()+': type to find one.</div>':''}`;wireCheck()}
 $('#c-find').addEventListener('input',()=>drawOk());
