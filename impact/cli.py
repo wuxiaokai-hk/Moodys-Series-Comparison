@@ -50,6 +50,9 @@ def main(argv=None):
         sp.add_argument('--drivers', action='append', metavar='LIST',
                         help='drivers: names, wildcards, a geography code, or a file; repeatable')
         sp.add_argument('--results', action='append', metavar='LIST', help='results to explain (same forms)')
+        sp.add_argument('--method', choices=['shapley', 'one'], default='shapley',
+                        help='how to split: shapley = fair split, the parts add up exactly (default); '
+                             'one = each driver alone, the rest shown as interaction')
         sp.add_argument('--no-hold', action='store_true',
                         help='let the other listed drivers respond when measuring each one (effects overlap)')
         sp.add_argument('--name-a')
@@ -97,7 +100,8 @@ def main(argv=None):
         return 0
     if not (args.drivers and args.results):
         raise SystemExit('report needs --drivers and --results (or use serve to type them in the page)')
-    data = explain(M, split_tokens(args.drivers), split_tokens(args.results), not args.no_hold, say=_say(args))
+    data = explain(M, split_tokens(args.drivers), split_tokens(args.results), not args.no_hold, say=_say(args),
+                   method=args.method)
     if data.get('error'):
         raise SystemExit(data['error'] + (' ' + ' '.join(data['notes']) if data.get('notes') else ''))
     for n in data['notes']:

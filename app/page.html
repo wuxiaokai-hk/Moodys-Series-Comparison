@@ -174,12 +174,14 @@ textarea.eqed{height:90px}
  </div>
  <div class="bar"><button class="btn" id="fill">Drivers = every scenario shock upstream of these results</button>
   <label><input type="checkbox" id="hold" checked> Hold the other drivers at A (no double counting along a chain)</label></div>
+ <div class="bar"><b class="small">Split:</b><label class="small"><input type="radio" name="wm" value="shapley" checked> fair split: the shares add up to 100% (Shapley)</label><label class="small"><input type="radio" name="wm" value="one"> each driver alone, plus an interaction term</label></div>
  <div class="bar"><button class="btn pri" id="go">Explain →</button><span id="gomsg" class="mut"></span></div>
  <div id="whyout" hidden>
   <div class="bar"><button class="btn" id="prev">◀</button><select id="pick"></select><button class="btn" id="next">▶</button><span class="mut small" id="pos"></span><span style="flex:1"></span>
    <label class="small">show <select id="units"><option value="lvl">B − A (level)</option><option value="pct">% of A</option></select></label>
    <select id="view"><option value="one">one slide at a time</option><option value="all">all results</option></select>
    <button class="btn" id="wcsv">Download CSV</button><button class="btn" id="whtml">Download slides (HTML)</button></div>
+  <div id="shares"></div>
   <div class="dots" id="dots"></div><div id="legend"></div><div id="slides"></div><div id="wnotes"></div>
  </div>
  <div class="card small mut"><b>How a contribution is measured.</b> The equations are re-solved over the window: once per driver, with that driver at its scenario-B path (an add-factor: its B value) and the other drivers held at A, and once with all drivers at B together. A driver's contribution is its run minus scenario A. <b>Others</b> = (B − A) − all drivers together: what does not come through your drivers. <b>Interaction</b> = all together − sum of the drivers.</div>
@@ -409,10 +411,10 @@ function wireTips(){const tip=$('#tip');$$('svg[data-ch]').forEach(sv=>{const c=
 async function fill(){const r=$('#res').value.trim();if(!r){$('#gomsg').innerHTML='<span class="warn">Type the results first.</span>';return}busy(true);
  try{const d=await post('/api/shocks_for',{results:r});if(d.error){$('#gomsg').innerHTML='<span class="warn">'+esc(d.error)+'</span>';return}$('#drv').value=d.drivers.join('\n');$('#gomsg').textContent=d.drivers.length+' scenario shocks feed these results.'}finally{busy(false)}}
 $('#fill').onclick=fill;
-const whyBody=()=>({drivers:$('#drv').value,results:$('#res').value,hold:$('#hold').checked});
+const whyBody=()=>({drivers:$('#drv').value,results:$('#res').value,hold:$('#hold').checked,method:document.querySelector('input[name=wm]:checked').value});
 async function go(){$('#go').disabled=true;busy(true);const t=performance.now();
  try{const d=await post('/api/explain',whyBody());if(d.error){$('#gomsg').innerHTML='<span class="warn">'+esc(d.error)+'</span>'+(d.notes?'<br>'+d.notes.map(esc).join('<br>'):'');return}
-  WHY=d;CUR=0;$('#gomsg').textContent=`Done in ${((performance.now()-t)/1000).toFixed(1)}s: ${d.results.length} result(s), ${d.drivers.length} driver(s).`;$('#whyout').hidden=false;drawWhy()}
+  WHY=d;CUR=0;SHP=null;$('#gomsg').textContent=`Done in ${((performance.now()-t)/1000).toFixed(1)}s: ${d.results.length} result(s), ${d.drivers.length} driver(s).`;$('#whyout').hidden=false;drawWhy()}
  catch(e){$('#gomsg').innerHTML='<span class="warn">'+esc(e.message)+'</span>'}finally{$('#go').disabled=false;busy(false)}}
 $('#go').onclick=go;
 function parts(r,u){const conv=arr=>arr.map((v,j)=>v==null?null:(u==='pct'?(r.a[j]?v/Math.abs(r.a[j])*100:null):v));const P=[];
@@ -423,11 +425,11 @@ function lastIdx(r){for(let j=r.gap.length-1;j>=0;j--)if(r.gap[j]!=null)return j
 function lead(r,u){const {P,gap}=parts(r,u),j=lastIdx(r),tiny=v=>Math.abs(v)<=1e-4*Math.abs(gap[j]||1);
  const top=P.filter(p=>!p.other&&!p.inter&&p.up&&p.v[j]!=null&&!tiny(p.v[j])).sort((a,b)=>Math.abs(b.v[j])-Math.abs(a.v[j])).slice(0,4);
  let s=`By <b>${esc(WHY.periods[j])}</b>, ${esc(r.name)} is <b>${fmt(gap[j],u)}</b>${u==='pct'?'':' (B − A)'}. `;
- if(top.length)s+='Of that, '+top.map(p=>`<span style="color:${p.color};font-weight:600">${esc(p.label)}</span> ${fmt(p.v[j],u)}`).join(', ');
+ if(top.length)s+='Of that, '+top.map(p=>`<span style="color:${p.color};font-weight:600">${esc(p.label)}</span> ${fmt(p.v[j],u)}${gap[j]?' ('+Math.round(100*p.v[j]/gap[j])+'%)':''}`).join(', ');
  const o=P.find(p=>p.other);if(o)s+=`${top.length?'; ':''}others ${tiny(o.v[j])?'≈ 0':fmt(o.v[j],u)}`;const it=P.find(p=>p.inter);if(it)s+=`; ${it.label} ${fmt(it.v[j],u)}`;return s+'.'}
 function slideTable(r,u){const {P,gap}=parts(r,u),j=lastIdx(r),tot=gap[j];const avg=p=>{const v=p.v.filter(x=>x!=null&&isFinite(x));return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
  return `<table><thead><tr><th>Part</th><th class="n">At ${esc(WHY.periods[j])}</th><th class="n">Share</th><th class="n">Average</th></tr></thead><tbody>`+P.map(p=>`<tr${!p.other&&!p.inter&&!p.up?' class="mut"':''}><td><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${p.color}"></i> ${esc(p.label)}${!p.other&&!p.inter&&!p.up?' <span class="small">(does not feed it)</span>':''}</td><td class="n">${fmt(p.v[j],u)}</td><td class="n">${tot&&p.v[j]!=null?Math.round(100*p.v[j]/tot)+'%':'–'}</td><td class="n">${fmt(avg(p),u)}</td></tr>`).join('')+`<tr><td><b>Total B − A</b></td><td class="n"><b>${fmt(tot,u)}</b></td><td class="n">100%</td><td class="n">${fmt(avg({v:gap}),u)}</td></tr></tbody></table>`}
-function drawWhy(){if(!WHY)return;const u=$('#units').value,v=$('#view').value,R=WHY.results;CUR=Math.max(0,Math.min(CUR,R.length-1));
+function drawWhy(){if(!WHY)return;drawShares();const u=$('#units').value,v=$('#view').value,R=WHY.results;CUR=Math.max(0,Math.min(CUR,R.length-1));
  $('#pick').innerHTML=R.map((r,i)=>`<option value="${i}"${i===CUR?' selected':''}>${esc(r.name)}${r.desc?' — '+esc(r.desc.slice(0,50)):''}</option>`).join('');$('#pos').textContent=`${CUR+1} of ${R.length}`;
  $('#dots').innerHTML=R.length>1&&R.length<=80?R.map((r,i)=>`<span class="${i===CUR?'on':''}" data-i="${i}" title="${esc(r.name)}"></span>`).join(''):'';
  ['#prev','#next','#pick','#pos','#dots'].forEach(s=>$(s).style.visibility=v==='one'?'visible':'hidden');
@@ -441,6 +443,29 @@ $('#prev').onclick=()=>{CUR=(CUR-1+WHY.results.length)%WHY.results.length;drawWh
 $('#pick').onchange=()=>{CUR=+$('#pick').value;drawWhy()};$('#dots').onclick=e=>{const s=e.target.closest('[data-i]');if(s){CUR=+s.dataset.i;drawWhy()}};
 $('#slides').onclick=e=>{const s=e.target.closest('.sgrid .slide');if(s){CUR=+s.dataset.i;$('#view').value='one';drawWhy()}};['#units','#view'].forEach(s=>$(s).onchange=drawWhy);
 document.addEventListener('keydown',e=>{if($('#t-why').hidden||!WHY||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#prev').click()});
+// ---------- the shares: each result x each driver, at one period or over the window
+let SHP=null;
+function drawShares(){if(!WHY)return;const P=WHY.periods,R=WHY.results,Dv=WHY.drivers;if(SHP==null)SHP=P.length-1;
+ const useInt=WHY.method==='one'&&R.some(r=>r.inter.some(v=>Math.abs(v||0)>1e-9*(1+Math.abs(r.gap[r.gap.length-1]||0))));
+ const opt=`<option value="w"${SHP==='w'?' selected':''}>the whole window</option>`+P.map((p,i)=>`<option value="${i}"${SHP===i?' selected':''}>${esc(p)}</option>`).join('');
+ const pc=v=>v==null?'<span class="mut">–</span>':(Math.round(v*1000)/10).toFixed(Math.abs(v)<0.1?1:0)+'%';
+ const cellBg=v=>v==null?'':`background:${v>=0?'rgba(37,99,235,':'rgba(232,131,58,'}${Math.min(.55,Math.abs(v)*.6).toFixed(2)})`;
+ const val=(r,arr,k)=>SHP==='w'?(r.share_window?(k==null?r.share_window[arr]:(r.share_window.c[k])):null):(k==null?r.share[arr][SHP]:(r.share.c[k]?r.share.c[k][SHP]:null));
+ let h=`<h3>Share of the difference B − A from each driver</h3><div class="bar small"><span>at</span><select id="sh-per">${opt}</select><span class="mut">${WHY.method==='shapley'?'Fair split (Shapley): each driver gets the average of what it adds over every order of switching the drivers from A to B, so the drivers and "others" add up to 100%.'+(WHY.sampled?' With this many drivers the orders are sampled ('+WHY.sampled+' random orders), so the split is an estimate; it still adds up to 100%.':''):'Each driver alone (the others held at A); what does not add up is the interaction.'} Others = what does not come through your drivers.</span></div>`;
+ h+=`<div class="tw"><table><thead><tr><th>Result</th><th class="n">B − A</th>${Dv.map((d,i)=>`<th class="n" title="${esc(d.desc)}"><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${col(i)}"></i> ${esc(d.label)}</th>`).join('')}${useInt?'<th class="n">interaction</th>':''}<th class="n">others</th></tr></thead><tbody>`;
+ R.forEach((r,ri)=>{const g=SHP==='w'?null:r.gap[SHP];const tiny=SHP!=='w'&&r.share.others[SHP]==null&&r.share.c.every(c=>!c||c[SHP]==null);
+  h+=`<tr class="cl" data-ri="${ri}"><td><b>${esc(r.name)}</b>${r.noeq?' <span class="small warn">no equation</span>':''}<div class="small mut">${esc((r.desc||'').slice(0,60))}</div></td><td class="n">${SHP==='w'?(r.one_sign?'':'<span class="small warn" title="B − A changes sign in the window, so a window share means little">changes sign</span>'):fmt(g)}</td>`;
+  if(tiny){h+=`<td class="n mut small" colspan="${Dv.length+(useInt?2:1)}">no difference to split here</td></tr>`;return}
+  Dv.forEach((d,k)=>{const v=r.c[k]==null?null:val(r,null,k);h+=`<td class="n" style="${cellBg(v)}">${r.c[k]==null?'<span class="mut small">itself</span>':pc(v)}</td>`});
+  if(useInt){const v=val(r,'inter');h+=`<td class="n" style="${cellBg(v)}">${pc(v)}</td>`}
+  const vo=val(r,'others');h+=`<td class="n" style="${cellBg(vo)}">${pc(vo)}</td></tr>`});
+ h+=`</tbody></table></div><div class="bar"><button class="btn" id="sh-csv">Download the shares (CSV)</button><span class="small mut">Click a row for its slide.</span></div>`;
+ $('#shares').innerHTML=h;$('#sh-per').onchange=e=>{SHP=e.target.value==='w'?'w':+e.target.value;drawShares()};
+ $('#shares').querySelectorAll('[data-ri]').forEach(tr=>tr.onclick=()=>{CUR=+tr.dataset.ri;$('#view').value='one';drawWhy();$('#slides').scrollIntoView({behavior:'smooth'})});
+ $('#sh-csv').onclick=()=>{const rows=[['result','period','B - A'].concat(Dv.map(d=>d.label+' (share)')).concat(useInt?['interaction (share)']:[]).concat(['others (share)'])];
+  R.forEach(r=>{P.forEach((p,t)=>rows.push([r.name,p,r.gap[t]].concat(Dv.map((d,k)=>r.share.c[k]?r.share.c[k][t]:'')).concat(useInt?[r.share.inter[t]]:[]).concat([r.share.others[t]])));
+   if(r.share_window)rows.push([r.name,'whole window',''].concat(Dv.map((d,k)=>r.share_window.c[k]==null?'':r.share_window.c[k])).concat(useInt?[r.share_window.inter]:[]).concat([r.share_window.others]))});
+  saveText(rows.map(csvRow).join('\n'),'shares_of_the_difference.csv')}}
 $('#wcsv').onclick=()=>{if(!WHY)return;const rows=[['result','part','period','B - A','% of A']];
  WHY.results.forEach(r=>{const ps=WHY.drivers.map((d,i)=>[d.label,r.c[i]]).filter(x=>x[1]);ps.push(['others',r.others],['interaction',r.inter],['total (B - A)',r.gap]);ps.forEach(([l,v])=>v.forEach((x,j)=>rows.push([r.name,l,WHY.periods[j],x,x==null||!r.a[j]?'':x/Math.abs(r.a[j])*100])))});
  saveText(rows.map(csvRow).join('\n'),'why_did_it_move.csv')};

@@ -657,14 +657,14 @@ def make_handler(fixed, page, multi=False):
             if p == '/api/explain':
                 return self._work('Explaining', lambda: self._json(explain(
                     M, split_tokens([o.get('drivers', '')]), split_tokens([o.get('results', '')]),
-                    o.get('hold', True) not in (False, '0', 0), say=sess.say)))
+                    o.get('hold', True) not in (False, '0', 0), say=sess.say, method=o.get('method', 'shapley'))))
             if p == '/api/shocks_for':
                 return self._work('Finding the shocks', lambda: self._json(
                     {'drivers': _shocks_for(M, split_tokens([o.get('results', '')]))}))
             if p == '/api/slides':
                 def go():
                     data = explain(M, split_tokens([o.get('drivers', '')]), split_tokens([o.get('results', '')]),
-                                   o.get('hold', True) not in (False, '0', 0))
+                                   o.get('hold', True) not in (False, '0', 0), method=o.get('method', 'shapley'))
                     ns = argparse.Namespace(drivers=[o.get('drivers', '')], results=[o.get('results', '')],
                                             no_hold=o.get('hold', True) in (False, '0', 0), argv=[])
                     self._send(render_slides(M, ns, data, static=True), 'text/html', name='why_did_it_move.html')

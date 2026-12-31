@@ -1,6 +1,7 @@
 """The calculation: which drivers and results you mean, and each driver's contribution to each
 result, by re-solving the equations (see impact/cli.py for the method)."""
 import fnmatch
+from array import array
 import os
 import re
 import time
@@ -35,7 +36,7 @@ def expand(M, tokens, skip_af=False):
     names = all_names(M)
     out, seen, miss = [], set(), []
     for tok in tokens:
-        if tok.startswith('AF:'):
+        if tok.startswith(('AF:', 'EQ:')):
             hit = [tok] if tok[3:] in names else []
         elif any(c in tok for c in '*?['):
             hit = sorted(n for n in names if fnmatch.fnmatchcase(n, tok))
@@ -61,7 +62,7 @@ def _ev(M, n):
 
 def driver_kind(M, x):
     """('af', base) for an add-factor, ('var', x) for a variable or assumption, None if unusable."""
-    if x.startswith('AF:'):
+    if x.startswith(('AF:', 'EQ:')):
         b = x[3:]
         return ('af', b) if _ev(M, b) else None
     if _ev(M, x):
@@ -84,8 +85,18 @@ def _num(v, sig=6):
     return _r(v, sig)
 
 
-def explain(M, driver_tokens, result_tokens, hold=True, say=lambda m: None):
+SHAPLEY_EXACT = 8      # up to this many drivers the Shapley split is exact (2^n runs); beyond, sampled orders
+SHAPLEY_RUNS = 400     # about this many runs per result when sampling
+
+
+def explain(M, driver_tokens, result_tokens, hold=True, say=lambda m: None, method='shapley'):
+    """Each driver's part of each result's change B - A.
+    method 'shapley': the parts add up exactly to all drivers together (interactions shared fairly: the
+    average, over every order of switching the drivers from A to B, of what each one adds); 'one': each
+    driver alone (others held at A), with what does not add up shown as interaction."""
     t0 = time.time()
+    M.__dict__.setdefault('unsettled', [])
+    del M.unsettled[:]
     drivers, dmiss = expand(M, driver_tokens)
     results, rmiss = expand(M, result_tokens, skip_af=True)
     notes = []
@@ -102,7 +113,8 @@ def explain(M, driver_tokens, result_tokens, hold=True, say=lambda m: None):
         kind, base = k
         if kind == 'af':
             changed = bool(M.resid_changed(base))
-            label = 'add-factor on ' + base
+            label = ('equation of %s (as in B)' % base) if getattr(M, 'eq_status', {}).get(base) in (
+                'changed', 'only_a', 'only_b') else 'add-factor on ' + base
         else:
             sa, sb = M.series(base, 'a'), M.series(base, 'b')
             changed = sa is not None and sb is not None and any(
@@ -121,7 +133,7 @@ def explain(M, driver_tokens, result_tokens, hold=True, say=lambda m: None):
     D = uniq
     R = []
     for y in results:
-        if y.startswith('AF:'):
+        if y.startswith(('AF:', 'EQ:')):
             continue
         if M.series(y, 'a') is None or M.series(y, 'b') is None:
             notes.append('%s: not in both scenarios; left out' % y)
@@ -167,81 +179,201 @@ def explain(M, driver_tokens, result_tokens, hold=True, say=lambda m: None):
         return s
 
     by = {y: path(base, y) for y in R}
-    contrib = {y: [] for y in R}
+    n = len(D)
+    # a driver whose B path has holes in the window: A's value is used there (so one hole cannot spoil a result)
+    bpath = {}
+    for d in D:
+        if d['kind'] != 'var':
+            continue
+        sa, sb = M.series(d['base'], 'a'), M.series(d['base'], 'b')
+        if sb is None:
+            bpath[d['base']] = sa
+            notes.append('%s is not in scenario B: it does not change' % d['label'])
+            continue
+        holes = [t for t in rng if sb[t] != sb[t] and sa is not None and sa[t] == sa[t]]
+        if holes:
+            sb = array('d', sb)
+            for t in holes:
+                sb[t] = sa[t]
+            notes.append('%s has no value in B in %d period%s (%s%s): A\'s value is used there'
+                         % (d['label'], len(holes), '' if len(holes) == 1 else 's', M.labels[holes[0]],
+                            ' ...' if len(holes) > 1 else ''))
+        bpath[d['base']] = sb
+    vb = {d['base'] for d in D if d['kind'] == 'var'}
+    for d in D:
+        if d['kind'] == 'af' and d['base'] in vb:
+            notes.append('%s and %s are both listed: they move the same variable, so they share its change '
+                         '(with the fair split, half each where they overlap)' % (d['base'], d['label']))
+    cache = {}
 
-    def run(d, free=None):
-        """Re-solve with driver d at B; the other drivers held at A (except `free`, a result that is
-        itself a driver: on its own slide it must move)."""
-        b = d['base']
-        ov = {k: v for k, v in held.items() if k != b and k != free}
-        sub = reach(b, ov)
-        if d['kind'] == 'var':
-            ov[b] = M.series(b, 'b')
-            return M.simulate([n for n in sub if _ev(M, n) and n not in ov], override=ov)
-        return M.simulate([n for n in sub if _ev(M, n) and n not in ov], override=ov, resid_b={b})
+    def value(S, free=None):
+        """The results with the drivers in S at B and the other listed drivers held at A (with hold off:
+        left to respond), everything else at A. `free`: a result that is itself a driver moves."""
+        key = (S, free)
+        if key in cache:
+            return cache[key]
+        ov = {k: v for k, v in held.items() if k != free and all(D[i]['base'] != k for i in S)}
+        rb = set()
+        sub = set()
+        for i in S:
+            d = D[i]
+            sub |= reach(d['base'], ov)
+            if d['kind'] == 'var':
+                ov[d['base']] = bpath.get(d['base'], M.series(d['base'], 'b'))
+            else:
+                rb.add(d['base'])
+        sim = {}
+        if S:
+            try:
+                sim = M.simulate([x for x in sub if _ev(M, x) and x not in ov], override=ov, resid_b=rb)
+            except EvalError as e:
+                notes.append('could not be solved with %s at B (%s)' % (', '.join(D[i]['label'] for i in S), e))
+        cache[key] = sim
+        return sim
 
+    def vy(S, y, free=None):
+        if not S:
+            return [0.0] * len(rng)
+        yy = path(value(S, free), y)
+        return [yy[t] - by[y][t] for t in rng]
+
+    method = method if method in ('one', 'shapley') else 'shapley'
     say('  setup: %.1fs' % (time.time() - t0))
-    for i, d in enumerate(D):
+    for d in D:
         b = d['base']
-        t1 = time.time()
-        try:
-            sim = run(d)
-        except EvalError as e:
-            notes.append('%s: could not be solved (%s)' % (d['label'], e))
-            sim = {}
-        for y in R:
-            if b == y and d['kind'] == 'var':
-                contrib[y].append(None)          # a result cannot explain itself
-                continue
-            s2 = sim
-            if y in held and y != b:             # the result is also a driver: here it is free to move
-                try:
-                    s2 = run(d, free=y)
-                except EvalError:
-                    s2 = {}
-            yy = path(s2, y)
-            contrib[y].append([yy[t] - by[y][t] for t in rng])
-        say('  %s: %.1fs' % (d['label'], time.time() - t1))
         d['up'] = [y for y in R if (b in anc[y] and b != y) or (d['kind'] == 'af' and b in anc[y])]
-    ov = {d['base']: M.series(d['base'], 'b') for d in D if d['kind'] == 'var'}
-    rb = {d['base'] for d in D if d['kind'] == 'af'}
-    sim = M.simulate([n for n in nodes if n not in ov], override=ov, resid_b=rb)
+    sampled = 0
+
+    def split(y, free=None):
+        """Each driver's part of y's change, and all of them together."""
+        nonlocal sampled
+        idx = [i for i in range(n) if not (D[i]['kind'] == 'var' and D[i]['base'] == y)]
+        full = frozenset(idx)
+        joint = vy(full, y, free)
+        T = len(rng)
+        parts = {i: [0.0] * T for i in idx}
+        if method == 'one' or len(idx) <= 1:
+            for i in idx:
+                parts[i] = vy(frozenset([i]), y, free)
+        elif len(idx) <= SHAPLEY_EXACT:
+            from itertools import combinations
+            from math import factorial
+            m = len(idx)
+            for i in idx:
+                others = [k for k in idx if k != i]
+                acc = [0.0] * T
+                for size in range(m):
+                    w = factorial(size) * factorial(m - size - 1) / factorial(m)
+                    for S in combinations(others, size):
+                        S = frozenset(S)
+                        a1, a0 = vy(S | {i}, y, free), vy(S, y, free)
+                        for t in range(T):
+                            acc[t] += w * (a1[t] - a0[t])
+                parts[i] = acc
+        else:                                  # many drivers: average over random orders (fixed seed)
+            import random
+            rnd = random.Random(12345)
+            K = max(8, SHAPLEY_RUNS // len(idx))
+            for _ in range(K):
+                order = idx[:]
+                rnd.shuffle(order)
+                S, prev = frozenset(), [0.0] * T
+                for i in order:
+                    S = S | {i}
+                    cur = vy(S, y, free)
+                    for t in range(T):
+                        parts[i][t] += (cur[t] - prev[t]) / K
+                    prev = cur
+            sampled = K
+        return [parts.get(i) for i in range(n)], joint
+
     out = []
-    for y in R:
+    for k, y in enumerate(R):
+        t1 = time.time()
         a, bb = M.series(y, 'a'), M.series(y, 'b')
         gap = [bb[t] - a[t] for t in rng]
-        s2 = sim
-        if y in ov:                               # the result is also a driver: all the others at B, it moves
-            s2 = M.simulate([n for n in nodes if n not in ov or n == y],
-                            override={k: v for k, v in ov.items() if k != y}, resid_b=rb)
-        yy = path(s2, y)
-        joint = [yy[t] - by[y][t] for t in rng]
-        csum = [sum((c[j] if c is not None and c[j] == c[j] else 0.0) for c in contrib[y]) for j in range(len(gap))]
+        free = y if y in held else None
+        c, joint = split(y, free)
+        if free is not None:                          # the result is also a driver: its own slot is empty
+            c = [None if (D[i]['kind'] == 'var' and D[i]['base'] == y) else c[i] for i in range(n)]
+        csum = [sum((ci[t] if ci is not None and ci[t] == ci[t] else 0.0) for ci in c) for t in range(len(gap))]
+        noeq = not _ev(M, y)
+        others = [g - j for g, j in zip(gap, joint)]
+        inter = [j - s_ for j, s_ in zip(joint, csum)]
+
+        def share(v, g, aa):
+            if v is None or v != v or g != g:
+                return None
+            if abs(g) <= 1e-9 * (1.0 + abs(aa if aa == aa else 0.0)):
+                return None                           # no real difference to split
+            return v / g
+        T = len(gap)
+        aw = [a[t] for t in rng]
+        sh = {'c': [None if ci is None else [_num(share(ci[t], gap[t], aw[t]), 8) for t in range(T)] for ci in c],
+              'others': [_num(share(others[t], gap[t], aw[t]), 8) for t in range(T)],
+              'inter': [_num(share(inter[t], gap[t], aw[t]), 8) for t in range(T)]}
+        # over the whole window: sum of each part / sum of the difference, when the difference keeps one sign
+        gs = [g for g in gap if g == g]
+        one_sign = bool(gs) and (all(g >= 0 for g in gs) or all(g <= 0 for g in gs))
+        G = sum(gs)
+        win = None
+        if one_sign and abs(G) > 1e-9 * (1 + sum(abs(x) for x in aw if x == x)):
+            def tot(v):
+                return sum(x for x, g in zip(v, gap) if x == x and g == g)
+            win = {'c': [None if ci is None else _num(tot(ci) / G, 8) for ci in c],
+                   'others': _num(tot(others) / G, 8), 'inter': _num(tot(inter) / G, 8)}
         res = {'name': y, 'desc': M.desc.get(y, ''),
                'a': [_num(a[t]) for t in rng], 'gap': [_num(v) for v in gap],
-               'c': [None if c is None else [_num(v) for v in c] for c in contrib[y]],
-               'others': [_num(g - j) for g, j in zip(gap, joint)],
-               'inter': [_num(j - s) for j, s in zip(joint, csum)],
+               'c': [None if ci is None else [_num(v) for v in ci] for ci in c],
+               'others': [_num(v) for v in others], 'inter': [_num(v) for v in inter],
+               'share': sh, 'share_window': win, 'one_sign': one_sign, 'noeq': noeq,
                'fit': _num(max([abs(by[y][t] - a[t]) / (1.0 + abs(a[t])) for t in rng
                                 if by[y][t] == by[y][t] and a[t] == a[t]] or [0.0]), 3)}
+        if noeq:
+            notes.append('%s has no equation that can be computed (it is data or set by the modeller): its change '
+                         'cannot be split, it all shows as "others"' % y)
         out.append(res)
+        say('  %s: %.1fs' % (y, time.time() - t1))
+    if M.unsettled:
+        loops = sorted({', '.join(b[:4]) + (' ...' if len(b) > 4 else '') for b, _ in M.unsettled})
+        notes.append('A same-period loop (%s) has no solution that could be found with some drivers at B '
+                     '(e.g. it explodes), in %s%s: those periods are left blank'
+                     % ('; '.join(loops[:3]), M.unsettled[0][1], ' and others' if len(M.unsettled) > 1 else ''))
     return {'periods': [M.labels[t] for t in rng], 'drivers': D, 'results': out, 'notes': notes, 'hold': hold,
+            'method': method, 'sampled': sampled, 'runs': len(cache),
             'a': _lab(M.A), 'b': _lab(M.B),
             'seconds': round(time.time() - t0, 2), 'nodes': len(nodes)}
 
 
 def write_csv(data, path):
+    """Every part, per period: its size, as % of A, and its share of the difference B - A."""
     import csv
     with open(path, 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
-        w.writerow(['result', 'part', 'period', 'B - A', '% of A'])
+        w.writerow(['result', 'part', 'period', 'B - A', '% of A', 'share of the difference (%)'])
         for r in data['results']:
-            parts = [(d['label'], c) for d, c in zip(data['drivers'], r['c']) if c is not None]
-            parts += [('others', r['others']), ('interaction', r['inter']), ('total (B - A)', r['gap'])]
-            for lab, vals in parts:
-                for p, v, a in zip(data['periods'], vals, r['a']):
+            sh = r.get('share') or {}
+            cs = sh.get('c') or [None] * len(r['c'])
+            parts = [(d['label'], c, s) for d, c, s in zip(data['drivers'], r['c'], cs) if c is not None]
+            parts += [('others', r['others'], sh.get('others')), ('interaction', r['inter'], sh.get('inter')),
+                      ('total (B - A)', r['gap'], None)]
+            for lab, vals, shares in parts:
+                for t, (p, v, a) in enumerate(zip(data['periods'], vals, r['a'])):
+                    s_ = shares[t] if shares else None
+                    if lab.startswith('total') and r['gap'][t] is not None and s_ is None and \
+                            (sh.get('others') or [None] * (t + 1))[t] is not None:
+                        s_ = 1.0
                     w.writerow([r['name'], lab, p, '' if v is None else v,
-                                '' if v is None or not a else _num(v / abs(a) * 100)])
+                                '' if v is None or not a else _num(v / abs(a) * 100),
+                                '' if s_ is None else _num(s_ * 100)])
+            sw = r.get('share_window')
+            if sw:
+                for d, s_ in zip(data['drivers'], sw.get('c') or []):
+                    if s_ is not None:
+                        w.writerow([r['name'], d['label'], 'whole window', '', '', _num(s_ * 100)])
+                for k, lab in (('others', 'others'), ('inter', 'interaction')):
+                    if sw.get(k) is not None:
+                        w.writerow([r['name'], lab, 'whole window', '', '', _num(sw[k] * 100)])
 
 
 def _lab(S):

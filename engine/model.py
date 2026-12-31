@@ -75,6 +75,7 @@ class Model:
                  geo_sep='auto', adj_threshold=0.25, meta=None, verbose=True, af_suffix='_A', exog=None,
                  eqs_b=None):
         t0 = time.time()
+        self.unsettled = []          # same-period loops that could not be solved: (variables, period)
         self.A, self.B = A, B
         self.tol = tol
         self.geo_sep = geo_sep
@@ -251,9 +252,12 @@ class Model:
                 continue
             ds = [s[t] - s[t - 1] for t in range(1, len(s)) if s[t] == s[t] and s[t - 1] == s[t - 1]]
             if len(ds) >= 3:
-                m = sum(ds) / len(ds)
-                sd = math.sqrt(sum((d - m) ** 2 for d in ds) / (len(ds) - 1))
-                if sd > 1e-12:
+                try:
+                    m = sum(ds) / len(ds)
+                    sd = math.sqrt(sum((d - m) ** 2 for d in ds) / (len(ds) - 1))
+                except OverflowError:          # values far too big to square: as volatile as can be
+                    sd = float('inf')
+                if sd > 1e-12 and sd == sd:
                     return sd
         lv = [abs(v) for v in a if v == v]
         base = (sum(lv) / len(lv)) if lv else 0.0
@@ -543,7 +547,18 @@ class Model:
             if s is None:
                 raise EvalError('series %s is not in the data' % n)
             sim[n] = array('d', s)
-        res = {n: self.resid(n, 'b' if n in resid_b else 'a') for n in nodes}
+        res = {}
+        for n in nodes:
+            if n in resid_b:
+                rb, ra = self.resid(n, 'b'), self.resid(n, 'a')
+                if any(x != x for x in rb):
+                    # B's add-factor cannot be worked out in some periods (a B input is missing there):
+                    # keep A's add-factor in those periods so B's formula still runs, rather than
+                    # pinning the variable to its B data
+                    rb = [x if x == x else y for x, y in zip(rb, ra)]
+                res[n] = rb
+            else:
+                res[n] = self.resid(n, 'a')
         # switching a variable's add-factor to B also switches its formula to B's, where they differ
         eqb = {n: self.eqs_b[n] for n in nodes if n in resid_b and n in self.eqs_b}
         A, B = self.a, self.b
@@ -611,6 +626,8 @@ class Model:
                     if r == r:                      # NaN residual = equation cannot be computed here (e.g. no
                         step(n, t, r)               # lag yet): keep the data value
                     continue
+                start = [sim[n][t] for n in blk]
+                ok = False
                 for _ in range(200):
                     mx = 0.0
                     for n in blk:
@@ -621,9 +638,73 @@ class Model:
                         new = step(n, t, r)
                         if new == new and old == old:
                             mx = max(mx, abs(new - old) / (1.0 + abs(old)))
+                        elif new != new and old == old:
+                            mx = math.inf
                     if mx < 1e-11:
+                        ok = True
                         break
+                    if mx > 1e12:                   # running away: stop early
+                        break
+                if not ok and not self._newton(blk, t, i, res, sim, step, start):
+                    for n in blk:                   # the loop has no answer we can find: leave a hole, say so
+                        sim[n][t] = NAN
+                    self.unsettled.append((tuple(blk), self.labels[t]))
         return sim
+
+    def _newton(self, blk, t, i, res, sim, step, start):
+        """Solve a same-period loop that plain iteration cannot (e.g. y = a + 1.5*y): Newton's method with
+        a numerical Jacobian, from the values before solving. True if it settled."""
+        live = [n for n in blk if res[n][i] == res[n][i]]
+        m = len(live)
+        if not m or m > 60:
+            return False
+        v = [s for n, s in zip(blk, start) if res[n][i] == res[n][i]]
+        if any(x != x for x in v):
+            return False
+
+        def F(v):                                   # f(v) - v, each equation evaluated at v
+            for n, x in zip(live, v):
+                sim[n][t] = x
+            out = []
+            for n, x in zip(live, v):
+                try:
+                    y = step(n, t, res[n][i])
+                except Exception:
+                    y = NAN
+                sim[n][t] = x
+                out.append(y - x)
+            return out
+        for _ in range(60):
+            f = F(v)
+            if any(x != x or abs(x) == math.inf for x in f):
+                return False
+            if max(abs(x) / (1.0 + abs(y)) for x, y in zip(f, v)) < 1e-11:
+                for n, x in zip(live, v):
+                    sim[n][t] = x
+                return True
+            J = []
+            for k in range(m):
+                h = 1e-7 * (1.0 + abs(v[k]))
+                w = list(v)
+                w[k] += h
+                fk = F(w)
+                J.append([(a - b) / h for a, b in zip(fk, f)])   # column k
+            A = [[J[k][j] for k in range(m)] + [-f[j]] for j in range(m)]
+            for c in range(m):                      # Gaussian elimination with pivoting
+                p = max(range(c, m), key=lambda r: abs(A[r][c]))
+                if abs(A[p][c]) < 1e-300:
+                    return False
+                A[c], A[p] = A[p], A[c]
+                for r in range(c + 1, m):
+                    q = A[r][c] / A[c][c]
+                    if q:
+                        for k in range(c, m + 1):
+                            A[r][k] -= q * A[c][k]
+            dx = [0.0] * m
+            for r in range(m - 1, -1, -1):
+                dx[r] = (A[r][m] - sum(A[r][k] * dx[k] for k in range(r + 1, m))) / A[r][r]
+            v = [a + b for a, b in zip(v, dx)]
+        return False
 
     def _blocks(self, nodes):
         """Same-period loops (strongly connected components) of `nodes`, upstream first.

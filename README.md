@@ -22,6 +22,10 @@ python scenario_compare.py serve --a baseline.csv --b s3.csv --eq model_equation
 
 # why did these results move? type drivers and results in the page, one slide per result
 python impact_explain.py serve --a baseline.csv --b s3.csv --eq model_equations.txt
+
+# what % of the change in Y1, Y2 comes from X1, X2, X3 (fair split, adds up to 100%)
+python impact_explain.py report --a a.csv --b b.csv --eq-a eq_a.txt --eq-b eq_b.txt \
+    --drivers "X1, X2, X3" --results "Y1, Y2" --csv shares.csv
 ```
 
 Use `py` instead of `python` on Windows, and quote names that contain `$` in bash (`'FGDP$.IUSA'`). The app and both `serve` modes run only on your own machine (127.0.0.1).

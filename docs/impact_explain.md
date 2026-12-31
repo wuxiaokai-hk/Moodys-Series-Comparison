@@ -18,6 +18,39 @@ python3 impact_explain.py report --a ... --b ... --eq ... \
     --drivers "FOIL, FRFED, FC$.IUSA_A" --results "FGDP$.IUSA, FHPI.*" -o why.html --csv why.csv
 ```
 
+## The simplest use: two tables, maybe two equation files
+
+Give scenario A and scenario B as two tables (one column per variable, one row per period, or the other way round), plus the equations. If B uses different equations, give them as `--eq-a` and `--eq-b`. Then list the drivers x1, x2, x3 and the results y1, y2:
+
+```
+python3 impact_explain.py report --a a.csv --b b.csv --eq-a eq_a.txt --eq-b eq_b.txt \
+    --drivers "X1, X2, X3, EQ:Y4" --results "Y1, Y2" --csv shares.csv -o why.html
+```
+
+For each result and each period, you get the share of B − A that comes from each driver. In the app this is the **Share of the difference** table on the Why tab (one period, or the whole window). The CSV has the column `share of the difference (%)` and rows for `whole window`.
+
+- **Drivers** can be variables (their B path), add-factors (`AF:NAME` or the add-factor series), or a changed equation (`EQ:NAME`): B's formula and add-factor for NAME, everything else as in A.
+- **Others** is what does not come through your drivers, such as a variable you did not list or data that has no equation.
+- Shares are left blank when B − A is zero (or tiny next to A) in that period, because there is nothing to split. The whole-window share is given only when B − A keeps one sign over the window; otherwise the shares would be misleading, and the table says so.
+
+## How the difference is split
+
+`--method shapley` (the default, and **Fair split** in the app). Every driver's part is the average of what it adds over every order in which the drivers could be switched from A to B. This is the Shapley value. The parts plus "others" add up **exactly** to B − A in every period, also when the model is non-linear (products, ratios, logs, loops). For example, with Y = X1·X2, X1 from 10 to 17 and X2 from 5 to 8, B − A = 86 splits into X1 45.5 and X2 40.5.
+
+- Up to 8 drivers, every combination is run (2ⁿ runs, shared by all results).
+- With more than 8, a fixed set of random orders is used (the seed is fixed, so the numbers come out the same each time). The parts still add up exactly; each one is an estimate, and the page says so.
+
+`--method one` (**Each alone** in the app) runs each driver on its own. With Y = X1·X2 this gives X1 35 and X2 30. The 21 left over is shown as **interaction**. In a linear model both methods give the same numbers.
+
+## Robustness
+
+- A driver with gaps in B: A's value is used in those periods, with a note.
+- A B equation whose add-factor cannot be worked out in some periods (a B input is missing there): A's add-factor is used there, so B's formula still runs.
+- A result with no equation: all of its change goes to "others", with a note.
+- A result that is also a driver: its own column is left empty.
+- Listing a variable and its equation (`Y2` and `EQ:Y2`): they move the same thing, so they share it; a note says so.
+- Tested on hand-checked models and on random models (linear, products, ratios, logs, growth rates with lags, loops, max/min, holes, different equations in B): `python3 tests/fuzz_attribution.py 150 1`. It checks that the parts add up, that a driver that does not feed a result gets nothing, and that a linear model gives the same split both ways.
+
 **How it is computed.** The equations are re-solved over the window, so the numbers are exact rather than linear approximations:
 
 - **base:** everything at scenario A.
