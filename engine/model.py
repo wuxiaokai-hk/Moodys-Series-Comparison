@@ -142,6 +142,11 @@ class Model:
             p = parse_period(s)
             if p and p[0] in kidx:
                 return kidx[p[0]]
+            if p and p[0][1] == 5:                 # a date typed for quarterly or monthly data
+                y, mo = p[0][0], p[0][2] // 100
+                for k in ((y, 2, (mo - 1) // 3 + 1), (y, 3, mo), (y, 1, 0)):
+                    if k in kidx:
+                        return kidx[k]
             raise SystemExit('period %r not found; data runs %s .. %s'
                              % (s, self.labels[0], self.labels[-1]))
         ws = find_label(start)
@@ -149,7 +154,15 @@ class Model:
         if ws is None:
             ws = min(self.first_div.values()) if self.first_div else 0
         if we is None:
-            we = T - 1
+            # the last period where both scenarios have data (a scenario that stops earlier sets the end)
+            last = -1
+            for n in self.common:
+                a, b = self.a[n], self.b[n]
+                for t in range(T - 1, last, -1):
+                    if a[t] == a[t] and b[t] == b[t]:
+                        last = t
+                        break
+            we = last if last >= ws else T - 1
         if we < ws:
             raise SystemExit('end period is before start period')
         self.ws, self.we = ws, we

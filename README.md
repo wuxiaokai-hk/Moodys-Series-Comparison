@@ -74,7 +74,7 @@ Build either with `python demos/make_demo.py 50 800 demos/macro` or `python demo
 python -m unittest discover -s tests
 ```
 
-They run both tools on the demos and check the key numbers (for example that US GDP's gap at the end is 99% the consumption add-factor, and that the drivers plus "others" add up to the gap).
+They also include a short run of `tests/fuzz_inputs.py`, which writes the demos out in hundreds of messy ways (layouts, date and number formats, separators, encodings, junk rows, mismatched scenarios, broken equations) and checks that the app still runs and, for cosmetic mess, gives the same numbers: `python tests/fuzz_inputs.py 400` for the long run. They run both tools on the demos and check the key numbers (for example that US GDP's gap at the end is 99% the consumption add-factor, and that the drivers plus "others" add up to the gap).
 
 ## License
 

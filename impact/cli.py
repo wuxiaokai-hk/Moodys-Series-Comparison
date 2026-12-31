@@ -55,6 +55,9 @@ def main(argv=None):
         sp.add_argument('--name-a')
         sp.add_argument('--name-b')
         sp.add_argument('--sheet')
+        sp.add_argument('--decimal', choices=['.', ','], help='decimal separator in the data files (default: guess per file)')
+        sp.add_argument('--sep', choices=['comma', 'semicolon', 'tab', 'pipe'], help='column separator (default: guess)')
+        sp.add_argument('--day-first', action='store_true', help='dates like 03/06/2026 are 3 June (default: guess)')
         sp.add_argument('--meta', help='CSV with series name + description')
         sp.add_argument('--start', help='first period (default: where the scenarios first diverge)')
         sp.add_argument('--end', help='last period (default: end of data)')
@@ -74,6 +77,10 @@ def main(argv=None):
     sp.add_argument('-o', '--out', default='impact_explain.html')
     sp.add_argument('--csv', help='also write every contribution to this CSV file')
     args = p.parse_args(argv)
+    from engine import files as _files
+    _files.DECIMAL[0] = getattr(args, 'decimal', None)
+    _files.DELIM[0] = {'comma': ',', 'semicolon': ';', 'tab': '\t', 'pipe': '|'}.get(getattr(args, 'sep', None))
+    _files.DAY_FIRST[0] = bool(getattr(args, 'day_first', False))
     if not args.cmd:
         p.print_help()
         return 1

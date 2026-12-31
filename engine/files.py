@@ -22,8 +22,13 @@ except Exception:  # pragma: no cover
     pass
 
 
-def _num(cell):
-    """Parse a numeric cell; missing / text -> NaN."""
+_JUNK = str.maketrans('', '', '$\u20ac\u00a3\u00a5%\u00a0\u2009\u202f \'_')    # currency, %, spaces, 1'234
+DECIMAL = [None]       # None = decide per file, or '.' / ',' (the 'decimal separator' option)
+
+
+def _num(cell, dec='.'):
+    """Parse a numeric cell; missing / text -> NaN. Accepts 1,234.5  $1,234  12.5%  (12.5) for -12.5,
+    the Unicode minus, and with dec=',' the decimal comma (1.234,5)."""
     if cell is None:
         return NAN
     if isinstance(cell, (int, float)):
@@ -32,12 +37,48 @@ def _num(cell):
     t = str(cell).strip()
     if not t or t.upper() in NA_STRINGS:
         return NAN
-    t = t.replace(',', '')
+    try:
+        v = float(t)
+        return v if math.isfinite(v) else NAN
+    except ValueError:
+        pass
+    neg = False
+    if t[0] == '(' and t[-1] == ')':
+        neg, t = True, t[1:-1]
+    t = t.replace('\u2212', '-').replace('\u2013', '-').translate(_JUNK)
+    if dec == ',':
+        t = t.replace('.', '').replace(',', '.')
+    else:
+        t = t.replace(',', '')
+    if t.endswith('-') and t[:-1].replace('.', '', 1).isdigit():
+        t = '-' + t[:-1]
     try:
         v = float(t)
     except ValueError:
         return NAN
+    if neg:
+        v = -abs(v)
     return v if math.isfinite(v) else NAN
+
+
+_RE_DECCOMMA = re.compile(r'^[(\-\u2212+]?[$\u20ac\u00a3]?(\d{1,3}(\.\d{3})+|\d+),\d+\)?%?$')
+_RE_DECDOT = re.compile(r'^[(\-\u2212+]?[$\u20ac\u00a3]?(\d{1,3}(,\d{3})+|\d+)\.\d+\)?%?$')
+
+
+def decimal_of(grid):
+    """'.' or ',': which decimal separator the numbers in this grid use (the option wins when set)."""
+    if DECIMAL[0] in ('.', ','):
+        return DECIMAL[0]
+    com = dot = 0
+    for r in grid[:400]:
+        for c in r[:60]:
+            if isinstance(c, str):
+                t = c.strip()
+                if _RE_DECCOMMA.match(t) and not re.match(r'^\d{1,3},\d{3}$', t):
+                    com += 1
+                elif _RE_DECDOT.match(t):
+                    dot += 1
+    return ',' if com > dot else '.'
 
 
 def _clean(c):
@@ -83,6 +124,10 @@ _RE_US = re.compile(r'^(\d{1,2})/(\d{1,2})/(\d{2,4})(?:\s.*)?$')
 _RE_Y = re.compile(r'^(\d{4})\s*[Aa]?$')
 
 
+_RE_EU = re.compile(r'^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$')          # 31.03.2026
+_RE_YSLM = re.compile(r'^(\d{4})/(\d{1,2})$')                        # 2026/03
+_RE_QY = re.compile(r'^([1-4])\s*[Qq]\s*[-\s\']?\s*(\d{2}|\d{4})$')     # 1Q26, 1Q2026, 1Q 2026
+_RE_Q2Y = re.compile(r'^[Qq]([1-4])[\s\-/:\']*(\d{2})$')               # Q1-26, Q1 '26
 _RE_MON = re.compile(r'^([A-Za-z]{3})[a-z]*[\s\-]+(\d{2}|\d{4})$')
 
 
@@ -92,6 +137,9 @@ def _date_key(y, mo, d):
     except ValueError:
         return None
     return ((y, 5, mo * 100 + d), '%04d-%02d-%02d' % (y, mo, d))
+
+
+DAY_FIRST = [False]      # set by the 'dates are day first' option: 03/06/2026 = 3 June
 
 
 def parse_period(cell, allow_serial=False):
@@ -109,7 +157,13 @@ def parse_period(cell, allow_serial=False):
     if m:
         q, y = int(m.group(1)), int(m.group(2))
         return ((y, 2, q), '%dQ%d' % (y, q))
-    m = _RE_M1.match(t) or _RE_YM.match(t)
+    m = _RE_QY.match(t) or _RE_Q2Y.match(t)
+    if m:
+        q, y = int(m.group(1)), int(m.group(2))
+        if y < 100:
+            y += 2000 if y < 50 else 1900
+        return ((y, 2, q), '%dQ%d' % (y, q))
+    m = _RE_M1.match(t) or _RE_YM.match(t) or _RE_YSLM.match(t)
     if m:
         y, mo = int(m.group(1)), int(m.group(2))
         if 1 <= mo <= 12:
@@ -127,6 +181,14 @@ def parse_period(cell, allow_serial=False):
     m = _RE_US.match(t)
     if m:
         mo, d, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if y < 100:
+            y += 2000 if y < 50 else 1900
+        if DAY_FIRST[0] or mo > 12:          # 31/03/2026: the day comes first
+            mo, d = d, mo
+        return _date_key(y, mo, d)
+    m = _RE_EU.match(t)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
         if y < 100:
             y += 2000 if y < 50 else 1900
         return _date_key(y, mo, d)
@@ -290,12 +352,32 @@ def read_grid(path, sheet=None):
     with open(path, 'r', encoding='utf-8-sig', errors='replace', newline='') as f:
         sample = f.read(65536)
         f.seek(0)
-        delim = ','
-        if ext in ('.tsv', '.tab'):
-            delim = '\t'
-        else:
-            try:
-                delim = csv.Sniffer().sniff(sample, delimiters=',\t;|').delimiter
-            except csv.Error:
-                pass
+        delim = _delimiter(sample, ext)
         return [row for row in csv.reader(f, delimiter=delim)], False
+
+
+def _delimiter(sample, ext):
+    """The column separator: the one that splits the first lines most consistently into the most columns."""
+    if DELIM[0]:
+        return DELIM[0]
+    lines = [ln for ln in sample.splitlines()[:60] if ln.strip()]
+    if lines and len(sample) >= 65536:
+        lines = lines[:-1]                          # the last line may be cut
+    best, score = ('\t' if ext in ('.tsv', '.tab') else ','), -1.0
+    for d in (('\t', ',', ';', '|') if ext in ('.tsv', '.tab') else (',', ';', '\t', '|')):
+        try:
+            counts = [len(r) for r in csv.reader(lines, delimiter=d)]
+        except csv.Error:
+            continue
+        if not counts:
+            continue
+        common = max(set(counts), key=counts.count)
+        if common < 2:
+            continue
+        sc = common * counts.count(common) / len(counts)
+        if sc > score:
+            best, score = d, sc
+    return best
+
+
+DELIM = [None]          # None = guess, or the 'column separator' option

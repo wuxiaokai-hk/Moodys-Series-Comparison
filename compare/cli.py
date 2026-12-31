@@ -50,6 +50,9 @@ def main(argv=None):
         sp.add_argument('--name-a', help='label for A (default: file name)')
         sp.add_argument('--name-b', help='label for B')
         sp.add_argument('--sheet', help='xlsx sheet name or number (default: first)')
+        sp.add_argument('--decimal', choices=['.', ','], help='decimal separator in the data files (default: guess per file)')
+        sp.add_argument('--sep', choices=['comma', 'semicolon', 'tab', 'pipe'], help='column separator (default: guess)')
+        sp.add_argument('--day-first', action='store_true', help='dates like 03/06/2026 are 3 June (default: guess)')
         sp.add_argument('--meta', help='optional CSV with series name + description columns')
         sp.add_argument('--start', help='first period to compare (default: where scenarios first diverge)')
         sp.add_argument('--end', help='last period to compare (default: end of data)')
@@ -202,6 +205,10 @@ def main(argv=None):
     common(sp)
 
     args = p.parse_args(argv)
+    from engine import files as _files
+    _files.DECIMAL[0] = getattr(args, 'decimal', None)
+    _files.DELIM[0] = {'comma': ',', 'semicolon': ';', 'tab': '\t', 'pipe': '|'}.get(getattr(args, 'sep', None))
+    _files.DAY_FIRST[0] = bool(getattr(args, 'day_first', False))
     if not args.cmd:
         p.print_help()
         return 1

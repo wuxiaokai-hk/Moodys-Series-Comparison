@@ -1,9 +1,12 @@
 """Scenario data: one scenario (series by period) loaded from one or more files, any layout."""
 import os
+import re
 from array import array
 from collections import defaultdict
 
-from engine.files import NAN, _clean, _isnan, _num, parse_period, read_grid, read_xlsx, xlsx_sheets
+from engine import files as _files
+from engine.files import (
+    NAN, _RE_DECCOMMA, _clean, _isnan, _num, decimal_of, parse_period, read_grid, read_xlsx, xlsx_sheets)
 
 
 # --------------------------------------------------------------------------
@@ -31,6 +34,7 @@ class Scenario:
         self.keys = {}          # sortkey -> label
         self.notes = []
         self.dups = 0
+        self.dup_names = []
         self.keep_empty = False
 
     def put(self, name, bid, arr, desc=''):
@@ -39,6 +43,10 @@ class Scenario:
             return
         if name in self.series:
             self.dups += 1
+            old = self.series[name][1]
+            same = len(old) == len(arr) and all((x == y) or (x != x and y != y) for x, y in zip(old, arr))
+            if len(self.dup_names) < 12:
+                self.dup_names.append(name + ('' if same else ' (different values)'))
         self.series[name] = (bid, arr)
         if desc and name not in self.desc:
             self.desc[name] = desc
@@ -75,34 +83,152 @@ def _increasing(cands):
     return out if n and len(out) >= 0.9 * n else []
 
 
+def _fix_comma(c):
+    t = c.strip()
+    if _RE_DECCOMMA.match(t) or re.match(r'^-?\d+,\d+$', t):
+        v = _num(t, ',')
+        return repr(v) if v == v else c
+    return c
+
+
+def _axis(cands):
+    """The period cells of a row or column: an increasing run, or the same periods in any order (one family,
+    no repeats beyond a few), returned sorted. Plain years must increase (they could be numbers)."""
+    inc = _increasing(cands)
+    if inc:
+        return inc
+    ps = [(j, p) for j, p in cands if p]
+    if len(ps) < 3 or len({p[0][1] for _, p in ps}) != 1 or ps[0][1][0][1] == 1:
+        return []
+    seen, out = set(), []
+    for j, p in ps:
+        if p[0] not in seen:
+            seen.add(p[0])
+            out.append((j, p))
+    if len(out) < 0.9 * len(ps):
+        return []
+    return sorted(out, key=lambda x: x[1][0])
+
+
+def _normalize_periods(sc):
+    """Write every file's periods the same way, by their real frequency: quarter-end (or start) dates and
+    months like Mar/Jun/Sep/Dec become 2026Q1; one date a month becomes 2026M03; one a year becomes 2026;
+    2026:1 becomes 2026Q1 (or 2026M01 when it goes past 4). Files written in different styles then line up."""
+    newkeys = {}
+    for bid, blk in enumerate(sc.blocks):
+        fam = {k[1] for k in blk}
+        mp = None
+        if len(fam) == 1 and len(blk) >= 2:
+            f = fam.pop()
+            if f == 5:                                     # dates
+                ym = [(k[0], k[2] // 100, k[2] % 100) for k in blk]
+                pos = {m % 3 for _, m, _ in ym}
+                q = [(y, (m - 1) // 3 + 1) for y, m, _ in ym]
+                mo = [(y, m) for y, m, _ in ym]
+                yrs = [y for y, _, _ in ym]
+                if len(set(q)) == len(blk) and len(pos) == 1 and len(set(mo)) == len(blk) and \
+                        len(set(yrs)) < len(blk):
+                    mp = {k: ((y, 2, qq), '%dQ%d' % (y, qq)) for k, (y, qq) in zip(blk, q)}
+                elif len(set(mo)) == len(blk) and len(set(yrs)) < len(blk):
+                    mp = {k: ((y, 3, m), '%dM%02d' % (y, m)) for k, (y, m) in zip(blk, mo)}
+                elif len(set(yrs)) == len(blk) and len({(m, d) for _, m, d in ym}) == 1:
+                    mp = {k: ((y, 1, 0), str(y)) for k, y in zip(blk, yrs)}
+            elif f == 3:                                   # months, e.g. Mar-2026
+                ms = [(k[0], k[2]) for k in blk]
+                q = [(y, (m - 1) // 3 + 1) for y, m in ms]
+                if len({m % 3 for _, m in ms}) == 1 and len(set(q)) == len(blk) and len(blk) >= 3:
+                    mp = {k: ((y, 2, qq), '%dQ%d' % (y, qq)) for k, (y, qq) in zip(blk, q)}
+            elif f == 4:                                   # 2026:1
+                top = max(k[2] for k in blk)
+                if top <= 4:
+                    mp = {k: ((k[0], 2, k[2]), '%dQ%d' % (k[0], k[2])) for k in blk}
+                else:
+                    mp = {k: ((k[0], 3, k[2]), '%dM%02d' % (k[0], k[2])) for k in blk}
+        if mp:
+            labs = sorted(mp.values())
+            freq = {2: 'quarter', 3: 'month', 1: 'year'}[labs[0][0][1]]
+            sc.notes.append('dates %s .. %s are one a %s: read as %s .. %s'
+                            % (sc.keys[blk[0]] if blk[0] in sc.keys else '', sc.keys[blk[-1]] if blk[-1] in sc.keys else '',
+                               freq, labs[0][1], labs[-1][1]))
+            sc.blocks[bid] = [mp[k][0] for k in blk]
+            for k in blk:
+                newkeys[mp[k][0]] = mp[k][1]
+        else:
+            for k in blk:
+                newkeys[k] = sc.keys[k]
+    sc.keys = newkeys
+
+
+_RE_SLASH = re.compile(r'^\s*(\d{1,2})/(\d{1,2})/(\d{2,4})(?:\s.*)?$')
+
+
+def _day_first(grid):
+    """Are dates like 01/04/2026 day first (1 April) in this file? Yes if some cell can only be day first
+    (31/03/2026), or if reading them month first piles several dates into the same month while day first
+    gives one date per month."""
+    if _files.DAY_FIRST[0]:
+        return True
+    cells = []
+    for r in grid[:2000]:
+        for c in r[:40]:
+            m = _RE_SLASH.match(c) if isinstance(c, str) else None
+            if m:
+                cells.append((int(m.group(1)), int(m.group(2)), int(m.group(3))))
+    if len(cells) < 3:
+        return False
+    if any(a > 12 for a, b, _ in cells) and not any(b > 12 for a, b, _ in cells):
+        return True
+    if any(b > 12 for a, b, _ in cells):
+        return False
+    uniq = set(cells)
+    mf = len({(y, a) for a, b, y in uniq})
+    df = len({(y, b) for a, b, y in uniq})
+    return df > mf
+
+
 def _ingest(sc, grid, serial, path):
+    df0 = _files.DAY_FIRST[0]
+    _files.DAY_FIRST[0] = _day_first(grid)
+    if _files.DAY_FIRST[0] and not df0:
+        sc.notes.append('%s: dates read day first (31/03/2026)' % os.path.basename(path))
+    try:
+        return _ingest1(sc, grid, serial, path)
+    finally:
+        _files.DAY_FIRST[0] = df0
+
+
+def _ingest1(sc, grid, serial, path):
+    if decimal_of(grid) == ',':                       # 1.234,5 -> 1234.5 before anything reads the numbers
+        grid = [[(_fix_comma(c) if isinstance(c, str) else c) for c in r] for r in grid]
+        sc.notes.append('%s: numbers use a decimal comma' % os.path.basename(path))
     nonempty = [i for i, r in enumerate(grid) if any(_clean(c) for c in r)]
     if not nonempty:
         raise SystemExit('%s: file is empty' % path)
-    h = nonempty[0]
-    hdr = [_clean(c).lower() for c in grid[h]]
+    # long format (series, date, value): its header may sit under a few title rows
+    for h in nonempty[:12]:
+        hdr = [_clean(c).lower() for c in grid[h]]
 
-    def find(cands):
-        for j, c in enumerate(hdr):
-            if c in cands:
-                return j
-        return -1
-    vcol = find({'value', 'val', 'data', 'obs_value', 'amount'})
-    dcol = find({'date', 'period', 'time', 'obs', 'datetime', 'quarter', 'month', 'year'})
-    scol = find(NAME_HDRS)
-    if vcol >= 0 and dcol >= 0 and scol >= 0 and len([c for c in hdr if c]) <= 10:
-        return _ingest_long(sc, grid, h, scol, dcol, vcol, serial, path)
+        def find(cands):
+            for j, c in enumerate(hdr):
+                if c in cands:
+                    return j
+            return -1
+        vcol = find({'value', 'val', 'data', 'obs_value', 'amount'})
+        dcol = find({'date', 'period', 'time', 'obs', 'datetime', 'quarter', 'month', 'year'})
+        scol = find(NAME_HDRS)
+        if vcol >= 0 and dcol >= 0 and scol >= 0 and len([c for c in hdr if c]) <= 10:
+            return _ingest_long(sc, grid, h, scol, dcol, vcol, serial, path)
 
     rows_hdr = None
     for i in nonempty[:25]:
-        cols = _increasing([(j, parse_period(c, serial)) for j, c in enumerate(grid[i])])
+        cols = _axis([(j, parse_period(c, serial)) for j, c in enumerate(grid[i])])
         if len(cols) >= 3:
             rows_hdr = (i, cols)
             break
     cols_best = None
     for c in range(4):
-        idx = _increasing([(i, parse_period(r[c], serial) if c < len(r) else None)
-                           for i, r in enumerate(grid)])
+        idx = _axis([(i, parse_period(r[c], serial) if c < len(r) else None)
+                     for i, r in enumerate(grid)])
         if len(idx) >= 3 and (cols_best is None or len(idx) > len(cols_best[1])):
             cols_best = (c, idx)
     nr = len(rows_hdr[1]) if rows_hdr else 0
@@ -230,8 +356,11 @@ def load_scenario(paths, label, sheet=None, keep_empty=False):
         else:
             grid, serial = read_grid(p, sheet)
             _ingest(sc, grid, serial, p)
+    _normalize_periods(sc)
     if sc.dups:
-        sc.notes.append('%d duplicate series names (last one kept)' % sc.dups)
+        sc.notes.append('%d series name%s twice; the last one is used: %s%s' % (
+            sc.dups, ' appears' if sc.dups == 1 else 's appear', ', '.join(sc.dup_names),
+            ' ...' if sc.dups > len(sc.dup_names) else ''))
     return sc
 
 

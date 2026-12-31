@@ -16,3 +16,4 @@ demos/large/
 *_report_not_evaluable.csv
 *_not_evaluable.csv
 __pycache__/
+tests/fuzz_report.csv

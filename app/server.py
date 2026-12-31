@@ -10,6 +10,7 @@ Runs on 127.0.0.1 only; the files stay on this computer, in a temporary folder r
 """
 import argparse
 import csv
+import secrets
 import io
 import json
 import os
@@ -25,6 +26,7 @@ from urllib.parse import parse_qs, quote, urlparse
 from engine.build import build_model, load_exog
 from engine.check import check_model, test_one
 from engine.equations import parse_equation_line
+from engine import files as _files
 from engine.formulas import USER_FUNCS, define_functions, define_python, unknown_functions
 from engine.fmt import KIND_TEXT, _r
 from compare.commands import _formula_af
@@ -34,6 +36,10 @@ from impact.explain import explain, split_tokens
 from impact.page import render as render_slides
 
 ROLES = ('a', 'b', 'eq', 'eqa', 'eqb', 'meta', 'exog', 'py')
+ENGINE = threading.Lock()         # one model job at a time: the engine's settings (functions, number format) are shared
+SESSIONS, REG = {}, threading.Lock()
+IDLE = 3 * 3600                   # a browser's session is dropped after 3 hours without a request
+ALLOW_PYTHON = [True]             # off when the app is served to other computers (--host), unless --allow-python
 CONTEXT = 8                       # periods of history shown before the window
 
 
@@ -59,6 +65,24 @@ class Session:
         self.edits = {}             # variable -> the equation the user wrote instead
         self.choice = {}            # variable -> 'exog' (treat as exogenous) or 'keep' (keep its equation)
         self.check = None
+
+    def apply(self):
+        """Put this user's settings into the engine (shared by everybody, so done before each job)."""
+        o = self.opts or {}
+        _files.DECIMAL[0] = o.get('decimal') if o.get('decimal') in ('.', ',') else None
+        _files.DELIM[0] = {'comma': ',', 'semicolon': ';', 'tab': '\t', 'pipe': '|'}.get(o.get('delim'))
+        _files.DAY_FIRST[0] = o.get('dates') == 'day'
+        define_functions(self.funcs)
+        define_python(self.python_code())
+
+    def python_code(self):
+        if not ALLOW_PYTHON[0]:
+            return ''
+        code = self.pycode
+        for f in self.files('py'):
+            with open(f, encoding='utf-8-sig', errors='replace') as fh:
+                code += '\n\n' + fh.read()
+        return code
 
     def files(self, role):
         d = os.path.join(self.dir, role)
@@ -110,12 +134,12 @@ def _model_args(sess, o):
 def build(sess):
     """Build the model from the uploads and the user's changes, check every equation against the data and,
     in 'exog' mode, treat the ones that do not give back the data as exogenous."""
+    sess.apply()
     ferr = define_functions(sess.funcs)
-    code = sess.pycode
-    for f in sess.files('py'):
-        with open(f, encoding='utf-8-sig', errors='replace') as fh:
-            code += '\n\n' + fh.read()
-    pynames, perr = define_python(code)
+    pynames, perr = define_python(sess.python_code())
+    if not ALLOW_PYTHON[0] and (sess.pycode.strip() or sess.files('py')):
+        perr = [('Python functions', 'switched off: this app is shared with other computers (start it with '
+                 '--allow-python to allow them)')]
     sess.py = (pynames, perr)
     args = _model_args(sess, sess.opts)
     if sess.edits:
@@ -248,7 +272,7 @@ def _summary(sess):
             'unknown': sorted(sess.check['unknown']) if sess.check else [], 'mode': sess.mode,
             'effective': sess.check['effective'] if sess.check else sess.mode,
             'periods': M.labels[max(0, M.ws - CONTEXT):M.we + 1], 'wstart': M.ws - max(0, M.ws - CONTEXT),
-            'kinds': KIND_TEXT}
+            'kinds': KIND_TEXT, 'notes': ['A: ' + n for n in M.A.notes] + ['B: ' + n for n in M.B.notes]}
 
 
 def _shocks(M):
@@ -330,8 +354,40 @@ def _shocks_for(M, results):
     return out
 
 
-def make_handler(sess, page):
+def _get_session(cookie_header):
+    """This browser's session (from its cookie), or a new one. Idle sessions are dropped."""
+    sid = None
+    for part in (cookie_header or '').split(';'):
+        k, _, v = part.strip().partition('=')
+        if k == 'sa_sid':
+            sid = v
+    now = time.time()
+    with REG:
+        for k, (s_, t) in list(SESSIONS.items()):
+            if now - t > IDLE and not s_.busy:
+                shutil.rmtree(s_.dir, ignore_errors=True)
+                del SESSIONS[k]
+        if sid in SESSIONS:
+            SESSIONS[sid] = (SESSIONS[sid][0], now)
+            return SESSIONS[sid][0], None
+        sid = secrets.token_urlsafe(16)
+        s_ = Session()
+        SESSIONS[sid] = (s_, now)
+        return s_, sid
+
+
+def make_handler(fixed, page, multi=False):
+    """fixed: one session for everybody (tests); multi=True: one session per browser (a cookie)."""
     class H(BaseHTTPRequestHandler):
+        sess, newsid = None, None
+
+        def _bind(self):
+            if multi:
+                self.sess, self.newsid = _get_session(self.headers.get('Cookie'))
+            else:
+                self.sess = fixed
+            return self.sess
+
         def log_message(self, *a):
             pass
 
@@ -341,6 +397,8 @@ def make_handler(sess, page):
             self.send_response(code)
             self.send_header('Content-Type', ctype + '; charset=utf-8')
             self.send_header('Content-Length', str(len(body)))
+            if self.newsid:
+                self.send_header('Set-Cookie', 'sa_sid=%s; Path=/; HttpOnly; SameSite=Strict' % self.newsid)
             if name:
                 self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote(name))
             self.end_headers()
@@ -354,20 +412,25 @@ def make_handler(sess, page):
             return self.rfile.read(n) if n else b''
 
         def _need_model(self):
-            if sess.M is None:
+            if self.sess.M is None:
                 self._json({'error': 'Load the files first (tab 1).'})
                 return False
             return True
 
         def _work(self, what, fn):
             """Run a long job under the lock, with its progress shown in the page."""
-            if not sess.lock.acquire(blocking=False):
-                return self._json({'error': 'Still working on: %s. Wait for it to finish.' % sess.busy})
+            sess = self.sess
+            # wait for the job before (a quick second click, another user); give up only after a long wait
+            sess.busy, sess.log = 'Waiting for another job to finish', []
+            if not ENGINE.acquire(timeout=1800):
+                sess.busy = ''
+                return self._json({'error': 'The app is busy with another job. Try again in a minute.'})
             sess.busy, sess.log = what, []
             old = sys.stderr
             sys.stderr = _Tee(sess, old)
             t0 = time.time()
             try:
+                sess.apply()
                 return fn()
             except SystemExit as e:
                 self._json({'error': str(e)})
@@ -378,9 +441,10 @@ def make_handler(sess, page):
                 sys.stderr = old
                 sess.say('%s: done in %.1fs' % (what, time.time() - t0))
                 sess.busy = ''
-                sess.lock.release()
+                ENGINE.release()
 
         def do_GET(self):
+            sess = self._bind()
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             p = u.path
@@ -505,6 +569,7 @@ def make_handler(sess, page):
             self.send_error(404)
 
         def do_POST(self):
+            sess = self._bind()
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             p = u.path
@@ -614,15 +679,24 @@ def main(argv=None):
                                             'explain them in your browser.')
     p.add_argument('--port', type=int, default=8770)
     p.add_argument('--no-browser', action='store_true')
+    p.add_argument('--host', default='127.0.0.1',
+                   help='address to serve on; 0.0.0.0 lets other computers use it (each browser gets its own session)')
+    p.add_argument('--allow-python', action='store_true',
+                   help='with --host: allow Python functions typed in the page (they run on this computer)')
     args = p.parse_args(argv)
+    shared = args.host not in ('127.0.0.1', 'localhost', '::1')
+    ALLOW_PYTHON[0] = (not shared) or args.allow_python
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, 'page.html'), encoding='utf-8') as f:
         page = f.read()
-    sess = Session()
-    srv = ThreadingHTTPServer(('127.0.0.1', args.port), make_handler(sess, page))
-    url = 'http://127.0.0.1:%d/' % args.port
-    print('Scenario app: %s   (Ctrl+C to stop; uploaded files are kept in %s until then)' % (url, sess.dir),
-          file=sys.stderr)
+    srv = ThreadingHTTPServer((args.host, args.port), make_handler(None, page, multi=True))
+    url = 'http://%s:%d/' % ('127.0.0.1' if not shared else args.host, args.port)
+    print('Scenario app: %s   (Ctrl+C to stop; each browser has its own session, its files kept in a temporary '
+          'folder until it is idle for 3 hours or the app stops)' % url, file=sys.stderr)
+    if shared:
+        print('Served to other computers: anyone who can reach this address can use it. Python functions are %s.'
+              % ('ALLOWED (they run on this computer)' if ALLOW_PYTHON[0] else 'off (--allow-python to allow)'),
+              file=sys.stderr)
     if not args.no_browser:
         try:
             import webbrowser
@@ -634,5 +708,6 @@ def main(argv=None):
     except KeyboardInterrupt:
         pass
     finally:
-        shutil.rmtree(sess.dir, ignore_errors=True)
+        for s_, _ in SESSIONS.values():
+            shutil.rmtree(s_.dir, ignore_errors=True)
     return 0

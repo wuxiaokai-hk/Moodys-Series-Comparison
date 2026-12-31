@@ -252,14 +252,25 @@ def _eq_sig(e):
     return re.sub(r'\s+', '', _drop_error_terms(e.text)[0]).upper()
 
 
+_PASTED = str.maketrans({'\u2212': '-', '\u2013': '-', '\u2014': '-', '\uff0b': '+', '\uff1d': '=', '\u00a0': ' ',
+                         '\uff08': '(', '\uff09': ')', '\uff0c': ',', '\u3000': ' ', '\t': ' '})
+
+
 def _logical_lines(text):
     out, buf = [], ''
-    for line in text.splitlines():
+    for line in text.translate(_PASTED).splitlines():
         st = line.strip()
+        if st and not st.startswith(("'", '#', '//')) and "'" in st:
+            st = _strip_comment(st)                 # a trailing comment must not swallow a continued line
         if not st:
             if buf:
                 out.append(buf)
                 buf = ''
+            continue
+        if not buf and out and re.match(r'^[-+*/^]\s*\S', st) and not out[-1].startswith(("'", '#', '//')):
+            buf = out.pop()                       # "- 0.002*D(R)" after a blank line still belongs above
+        if buf and re.search(r'\s_$', buf):          # EViews line continuation: "... + _"
+            buf = buf[:-1].rstrip() + ' ' + st
             continue
         if buf and (buf.count('(') > buf.count(')') or buf.count('[') > buf.count(']') or re.search(r'[-+*/^(,=]\s*$', buf)
                     or re.match(r'^[-+*/^]', st)) and not st.startswith(("'", ':', '@')):

@@ -100,6 +100,9 @@ textarea.eqed{height:90px}
    <label>Add-factor suffix<input type="text" id="o-af_suffix" value="_A"></label>
    <label>Geography separator<select id="o-geo_sep"><option value="auto">auto</option><option value=".">. (FGDP.ICAN)</option><option value="_">_ (FGDP_ICAN)</option></select></label>
    <label>Keep only (optional)<input type="text" id="o-target" placeholder="e.g. ICAN or *_ICAN: and what feeds it"></label>
+   <label>Decimal separator<select id="o-decimal"><option value="">guess from the file</option><option value=".">. (1,234.5)</option><option value=",">, (1.234,5)</option></select></label>
+   <label>Columns separated by<select id="o-delim"><option value="">guess from the file</option><option value="comma">comma ,</option><option value="semicolon">semicolon ;</option><option value="tab">tab</option><option value="pipe">bar |</option></select></label>
+   <label>Dates like 03/06/2026 are<select id="o-dates"><option value="">month first (March 6)</option><option value="day">day first (3 June)</option></select></label>
    <label>Equation check tolerance<select id="o-tol"><option value="1e-6">0.0001% of the level</option><option value="1e-5">0.001%</option><option value="1e-4" selected>0.01% (default)</option><option value="1e-3">0.1%</option><option value="1e-2">1%</option></select></label>
   </div>
  </details>
@@ -226,12 +229,19 @@ $$('.drop').forEach(d=>{const r=d.dataset.role,inp=d.querySelector('input[type=f
  d.querySelector('.files').onclick=async e=>{const a=e.target.closest('[data-rm]');if(!a)return;const st=await api('/api/remove?role='+r+'&name='+encodeURIComponent(a.dataset.rm),{method:'POST'});showFiles(st.files)}});
 $('#spliteq').onchange=()=>{$('#eqab').hidden=!$('#spliteq').checked;$('#d-eq').style.opacity=$('#spliteq').checked?.4:1};
 api('/api/status').then(st=>{showFiles(st.files);if(st.files.eqa.length||st.files.eqb.length){$('#spliteq').checked=true;$('#spliteq').onchange()}});
-$('#load').onclick=async()=>{const o={};['name_a','name_b','start','end','sheet','af_suffix','geo_sep','target','tol'].forEach(k=>o[k]=$('#o-'+k).value.trim());o.mode=document.querySelector('input[name=mode]:checked').value;o.check=$('#o-check').checked;
+$('#load').onclick=async()=>{const o={};['name_a','name_b','start','end','sheet','af_suffix','geo_sep','target','tol','decimal','delim','dates'].forEach(k=>o[k]=$('#o-'+k).value.trim());o.mode=document.querySelector('input[name=mode]:checked').value;o.check=$('#o-check').checked;
  $('#load').disabled=true;$('#loadmsg').textContent='';busy(true);const t=performance.now();
- try{const s=await post('/api/load',o);if(s.error){$('#loadmsg').innerHTML='<span class="warn">'+esc(s.error)+'</span>';return}
+ try{const s=await post('/api/load',o);if(s.error){$('#loadmsg').innerHTML='<span class="warn">'+esc(s.error.replace(/\/[^ ]*scenario_app_[^/]+\/[a-z]+\//g,''))+'</span>'+loadHint(s.error);return}
   SUM=s;$('#loadmsg').textContent=`Loaded in ${((performance.now()-t)/1000).toFixed(1)}s.`;afterLoad()}
  catch(e){$('#loadmsg').innerHTML='<span class="warn">'+esc(e.message)+'</span>'}finally{$('#load').disabled=false;busy(false)}};
 $('#o-check').onchange=()=>{$('#o-modes').style.opacity=$('#o-check').checked?1:.45};
+function loadHint(e){const h=[];
+ if(/dates|periods/.test(e))h.push('The dates were not recognised. Accepted: 2026Q1, 2026 Q1, Q1 2026, 1Q26, 2026:1, 2026M03, Mar-2026, 2026-03-31, 31/03/2026, 31.03.2026, Excel dates. Also check under <b>More options</b> that the columns are split right (<b>Columns separated by</b>) and the <b>XLSX sheet</b>.');
+ if(/empty/.test(e))h.push('The file looks empty: check it opens in Excel, and the column separator under More options.');
+ if(/series names|header/.test(e))h.push('There is no row or column with the series names next to the dates. The names go in the first row (dates down the first column) or the first column (dates across the first row).');
+ if(/xls format/.test(e))h.push('Open it in Excel and save it as .xlsx or .csv.');
+ if(!h.length)h.push('If a file is not read the way you expect, the settings under <b>More options</b> (separator, decimal comma, day-first dates, sheet, window) can fix most of it.');
+ return '<div class="card small">'+h.join('<br>')+'</div>'}
 function chkLine(s){const c=s.check;if(!s.has_eqs)return'';if(!c)return 'Equations: <b>not checked</b> (the check was switched off when loading)'+(s.unknown&&s.unknown.length?`; equations using functions I do not know (<b>${s.unknown.map(esc).join(', ')}</b>) are set aside`:'')+'.';const tot=c.ok+c.mismatch+c.cannot+c.auto+c.you+c.file;
  const parts=[`<b>${c.ok.toLocaleString()}</b> of ${tot.toLocaleString()} give back the data`];
  const dn=k=>k===1?'does not and is':'do not and are';if(c.auto)parts.push(`<b>${c.auto}</b> ${dn(c.auto)} treated as exogenous`);if(c.mismatch)parts.push(`<b>${c.mismatch}</b> ${dn(c.mismatch)} kept${s.effective==='keep'?' (the difference is the add-factor)':' by you'}`);
@@ -242,7 +252,7 @@ function afterLoad(){const s=SUM;TOPDONE=false;WHY=null;CHK=null;$('#whyout').hi
  api('/api/names').then(d=>{if(d.names)$('#names').innerHTML=d.names.map(n=>'<option value="'+esc(n)+'">').join('')});
  $('#sub').textContent=`${s.b} vs ${s.a} · window ${s.window[0]} – ${s.window[1]}`;
  const line=`<b>${esc(s.b)}</b> vs <b>${esc(s.a)}</b>, window ${esc(s.window[0])} – ${esc(s.window[1])}: <b>${s.differ.toLocaleString()}</b> of ${s.series.toLocaleString()} series differ. `+(s.has_eqs?`${s.eqs.toLocaleString()} equations, ${s.evaluable.toLocaleString()} can be computed.`:'No equations were loaded: you can compare and look up variables, but not ask why.');
- $('#sum').innerHTML='<div class="card">'+line+' <a href="#" id="tohome">Choose what to do →</a></div>';$('#tohome').onclick=e=>{e.preventDefault();tab('home')};
+ $('#sum').innerHTML='<div class="card">'+line+' <a href="#" id="tohome">Choose what to do →</a></div>'+(s.notes&&s.notes.length?'<details class="card small"><summary>How the files were read</summary>'+s.notes.map(n=>'<div>'+esc(n)+'</div>').join('')+'<div class="mut" style="margin-top:6px">Not what you expected? Change the settings under More options and load again.</div></details>':'');$('#tohome').onclick=e=>{e.preventDefault();tab('home')};
  $('#sumline').innerHTML=line;$('#homesum').innerHTML=line;
  const cl=chkLine(s),problems=s.check?(s.check.auto||s.check.cannot||(s.check.mismatch&&s.effective!=='keep')):false;
  $('#homechk').innerHTML=cl?`<div class="card" style="border-color:${problems?'#f79009':'var(--line)'}">${cl} <a href="#" id="tochk">${problems?'Look at them →':'See the check →'}</a></div>`:'';if($('#tochk'))$('#tochk').onclick=e=>{e.preventDefault();tab('chk')};
@@ -268,7 +278,8 @@ function drawCheck(){const d=CHK,c=d.counts,R=d.rows;
  const th=`<thead><tr><th>Variable</th><th>Equation</th><th class="n">Largest difference</th><th></th></tr></thead>`;
  drawFuncs(d);
  const bad=R.filter(r=>r.status==='mismatch'||(r.status==='exogenous'&&r.reason==='auto'));
- $('#c-bad').innerHTML=bad.length?`<h3>Do not give back the data (${bad.length})</h3><div class="small mut">The formula and the data differ by more than the tolerance. ${d.effective==='exog'?'They are treated as <b>exogenous</b> (their path is taken from the data), unless you keep them.':'They are <b>kept</b>: the difference is read as their add-factor.'} Edit one to correct it, then test it.</div><div class="tw"><table>${th}<tbody>${bad.map(r=>eqRow(r,(r.status==='exogenous'?`<span class="st exogenous">exogenous</span> `+B('keep','keep the equation'):`<span class="st mismatch">kept</span> `+B('exog','treat as exogenous'))+' '+B('edit','edit')+(r.edited?' '+B('undo','original'):''))).join('')}</tbody></table></div>`:'';
+ const wmax=Math.max(0,...bad.map(r=>r.worst||0)),roundHint=bad.length&&wmax<0.01?`<div class="card small">The differences are small (the largest is ${wpct(wmax)} of the level). If the files are <b>rounded</b> (for example to 2 decimals), that alone can do it: raise the <b>tolerance</b> above to 0.1% or 1%.</div>`:'';
+ $('#c-bad').innerHTML=bad.length?roundHint+`<h3>Do not give back the data (${bad.length})</h3><div class="small mut">The formula and the data differ by more than the tolerance. ${d.effective==='exog'?'They are treated as <b>exogenous</b> (their path is taken from the data), unless you keep them.':'They are <b>kept</b>: the difference is read as their add-factor.'} Edit one to correct it, then test it.</div><div class="tw"><table>${th}<tbody>${bad.map(r=>eqRow(r,(r.status==='exogenous'?`<span class="st exogenous">exogenous</span> `+B('keep','keep the equation'):`<span class="st mismatch">kept</span> `+B('exog','treat as exogenous'))+' '+B('edit','edit')+(r.edited?' '+B('undo','original'):''))).join('')}</tbody></table></div>`:'';
  const cn=R.filter(r=>r.status==='cannot');
  $('#c-cannot').innerHTML=cn.length?`<h3>Cannot be computed (${cn.length})</h3><div class="small mut">Their values are taken as given from the data. Define the missing functions above, or write the equation out yourself.</div><div class="tw"><table>${th}<tbody>${cn.map(r=>eqRow(r,B('edit','write it out')+(r.edited?' '+B('undo','original'):''))).join('')}</tbody></table></div>`:'';
  const ex=R.filter(r=>r.status==='exogenous'&&r.reason!=='auto');

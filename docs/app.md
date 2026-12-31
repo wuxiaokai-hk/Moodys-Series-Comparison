@@ -14,6 +14,37 @@ Drop or choose the files:
 
 *More options*: separate equations for A and B (when B changes equations), a descriptions CSV, a list of variables set by the modeller, names for A and B, the window, the XLSX sheet, the add-factor suffix, the geography separator, and "keep only" (a geography code or wildcard: only those variables and what feeds them). Then press **Load**.
 
+## Messy files
+
+The files do not need cleaning first. Each file is read on its own, and the way it was read is listed under **How the files were read** after loading. The app accepts:
+
+- **Layout:** dates down the first column (series across), dates across the first row (series down, with an optional description column), or long format (series, date, value), also under title rows. Several files or xlsx sheets per scenario are combined; sheets without dates (notes) are skipped.
+- **Dates:**
+  - quarters: `2026Q1`, `2026 Q1`, `Q1 2026`, `2026-Q1`, `1Q26`, `Q1-26`, `2026:1`;
+  - months: `2026M03`, `Mar-2026`, `Mar-26`, `2026/03`;
+  - dates: `2026-03-31`, `3/31/2026`, `31/03/2026`, `31.03.2026`, Excel date cells.
+
+  Dates that fall one a quarter (quarter ends or starts) are read as quarters, so a file with dates and a file with `2026Q1` line up. Rows may be in any order.
+- **Numbers:** `1,234.5`, `$1,234`, `12.5%`, `(12.5)` for −12.5, the Unicode minus, spaces, and the decimal comma `1.234,5` (detected per file). Missing values: empty, `NA`, `#N/A`, `n/a`, `-`, `..`, `null`, `NaN`, Excel errors, or any text.
+- **Files:** comma, semicolon, tab or bar separated, UTF-8 (with or without BOM) or Latin-1, Windows or Unix line ends, blank rows and columns, footnotes, a units row, quoted cells, names in any case or with spaces.
+- **Scenarios that do not match:**
+  - a series in only one scenario is reported;
+  - when B stops earlier than A, the window ends at the last period both have;
+  - a name that appears twice is reported (the last copy is used), with *(different values)* when the copies differ.
+- **Equation files:** comments (`'`, `#`, `//`, also at the end of a line), blank lines, lines continued with ` _` or starting with an operator, characters pasted from Word (`−`, `＝`), tabs, lower case, Latin-1. A line that cannot be read is listed and skipped; the others are used.
+
+When a guess is wrong, *More options* has the settings that fix it: **Columns separated by**, **Decimal separator**, **Dates like 03/06/2026 are day first**, the **XLSX sheet**, the window (**First / Last period**), and the equation-check **tolerance** (raise it for rounded data; the Check equations tab suggests it when every difference is small). The command-line tools take the same settings: `--sep`, `--decimal`, `--day-first`.
+
+If a file cannot be read at all, the message says which file and why, with what to change.
+
+## Several users
+
+Each browser gets its own session (its uploads, functions, edits and choices), so several people can use one running app. Model work runs one job at a time; a job that arrives while another runs waits for it. A session is dropped after 3 idle hours. By default the app only answers on this computer; `python scenario_app.py --host 0.0.0.0` serves it to others on the network. Python functions are then switched off unless you add `--allow-python`, because they run on the computer that serves the app.
+
+## How it is tested
+
+`python tests/fuzz_inputs.py 400` writes the demo models' data and equations out in hundreds of messy ways and runs the whole app on each. The messes include every layout, date style, number format, separator and encoding above, plus junk rows, shuffled rows and columns, xlsx with several sheets and Excel dates, holes, text in number cells, duplicates, scenarios of different lengths, and broken or duplicated equations. Every run must end with results or a clear message, never a crash, and when the mess is only cosmetic the results must equal the clean ones. Latest, on the final code: 950 runs over three seeds (1, 4, 5), no crash, no difference; every cosmetic variant gave exactly the clean results. A short version runs with the unit tests.
+
 ## First: the equations are checked
 
 *Files* has a switch, **First check that the results are consistent with the formulas**, on by default. Untick it to load a big model faster; the *Check equations* tab then offers **Check the equations now**. Even without the check, equations that use a function nobody defined are set aside (their values come from the data), so nothing else breaks.
