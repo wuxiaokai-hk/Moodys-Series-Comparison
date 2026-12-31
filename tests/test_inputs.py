@@ -1,7 +1,6 @@
 """Reading messy files: dates, numbers, separators, layouts; and a short dirty-input fuzz run.
 The long fuzz: python tests/fuzz_inputs.py 400"""
 import os
-import random
 import sys
 import tempfile
 import unittest
